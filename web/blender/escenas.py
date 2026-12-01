@@ -1,0 +1,1025 @@
+"""Escenas 3D animadas de Alerta Salud Niño (Blender 4.2+ / 5.x, motor EEVEE).
+
+Cada escena es un bucle perfecto: todo se mueve en función de t (0..1) con periodos enteros.
+Se renderiza con fondo transparente; `render.sh` pone el cielo y codifica los videos.
+
+Uso:
+  blender -b --factory-startup -P escenas.py -- <escena> <carpeta_salida> [--frames 0,40] [--escala 50]
+"""
+import math
+import random
+import sys
+
+import bpy
+from mathutils import Vector
+
+TAU = math.tau
+
+# ---------------------------------------------------------------- utilidades
+
+
+def hexc(h):
+    """#rrggbb (sRGB) a color lineal."""
+    h = h.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255
+        out.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+    return (*out, 1.0)
+
+
+_mats = {}
+
+
+def mat(color, rough=0.55, emit=0.0, alpha=1.0, metal=0.0, name=None):
+    key = name or (color, rough, emit, alpha, metal)
+    if key in _mats:
+        return _mats[key]
+    m = bpy.data.materials.new(str(key))
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = hexc(color)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    if emit:
+        b.inputs["Emission Color"].default_value = hexc(color)
+        b.inputs["Emission Strength"].default_value = emit
+    if alpha < 1:
+        b.inputs["Alpha"].default_value = alpha
+        if hasattr(m, "surface_render_method"):
+            m.surface_render_method = "BLENDED"
+        else:
+            m.blend_method = "BLEND"
+    _mats[key] = m
+    return m
+
+
+def glow_alpha(m, value):
+    m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = value
+
+
+def emit_strength(m, value):
+    m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = value
+
+
+def link(obj):
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def finish(obj, m, parent=None, bevel=0.0, smooth=True):
+    if m is not None:
+        obj.data.materials.append(m)
+    if parent is not None:
+        obj.parent = parent
+    if bevel:
+        mod = obj.modifiers.new("bisel", "BEVEL")
+        mod.width = bevel
+        mod.segments = 3
+        mod.limit_method = "ANGLE"
+    if smooth and hasattr(obj.data, "polygons"):
+        if bevel:
+            for p in obj.data.polygons:
+                p.use_smooth = True
+        else:
+            obj.data.set_sharp_from_angle(angle=math.radians(40))
+            for p in obj.data.polygons:
+                p.use_smooth = True
+    return obj
+
+
+def mesh(name, verts, faces):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    return link(bpy.data.objects.new(name, me))
+
+
+def empty(loc=(0, 0, 0), parent=None):
+    o = link(bpy.data.objects.new("nodo", None))
+    o.location = loc
+    if parent:
+        o.parent = parent
+    return o
+
+
+def box(loc, size, m, parent=None, bevel=0.04, rot=(0, 0, 0)):
+    sx, sy, sz = (s / 2 for s in size)
+    v = [(-sx, -sy, -sz), (sx, -sy, -sz), (sx, sy, -sz), (-sx, sy, -sz),
+         (-sx, -sy, sz), (sx, -sy, sz), (sx, sy, sz), (-sx, sy, sz)]
+    f = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    o = mesh("caja", v, f)
+    o.location = loc
+    o.rotation_euler = rot
+    return finish(o, m, parent, min(bevel, min(size) * 0.45))
+
+
+def cyl(loc, r, h, m, parent=None, r2=None, seg=40, bevel=0.02, rot=(0, 0, 0), cap=True):
+    r2 = r if r2 is None else r2
+    v, f = [], []
+    for z, rr in ((-h / 2, r), (h / 2, r2)):
+        for i in range(seg):
+            a = TAU * i / seg
+            v.append((rr * math.cos(a), rr * math.sin(a), z))
+    for i in range(seg):
+        j = (i + 1) % seg
+        f.append((i, j, seg + j, seg + i))
+    if cap:
+        f.append(tuple(reversed(range(seg))))
+        f.append(tuple(range(seg, 2 * seg)))
+    o = mesh("cilindro", v, f)
+    o.location = loc
+    o.rotation_euler = rot
+    return finish(o, m, parent, bevel)
+
+
+def sphere(loc, r, m, parent=None, scale=(1, 1, 1), seg=24, rot=(0, 0, 0)):
+    rings = max(8, seg // 2)
+    v = [(0, 0, -r)]
+    for k in range(1, rings):
+        th = math.pi * k / rings - math.pi / 2
+        for i in range(seg):
+            a = TAU * i / seg
+            v.append((r * math.cos(th) * math.cos(a), r * math.cos(th) * math.sin(a), r * math.sin(th)))
+    v.append((0, 0, r))
+    top = len(v) - 1
+    f = [(0, 1 + (i + 1) % seg, 1 + i) for i in range(seg)]
+    for k in range(rings - 2):
+        base = 1 + k * seg
+        for i in range(seg):
+            j = (i + 1) % seg
+            f.append((base + i, base + j, base + seg + j, base + seg + i))
+    base = 1 + (rings - 2) * seg
+    f += [(base + i, base + (i + 1) % seg, top) for i in range(seg)]
+    o = mesh("esfera", v, f)
+    o.location = loc
+    o.scale = scale
+    o.rotation_euler = rot
+    return finish(o, m, parent)
+
+
+def torus(loc, R, r, m, parent=None, rot=(0, 0, 0), seg=64, sub=12):
+    v, f = [], []
+    for i in range(seg):
+        a = TAU * i / seg
+        for j in range(sub):
+            b = TAU * j / sub
+            v.append(((R + r * math.cos(b)) * math.cos(a), (R + r * math.cos(b)) * math.sin(a), r * math.sin(b)))
+    for i in range(seg):
+        for j in range(sub):
+            a, b = i * sub + j, ((i + 1) % seg) * sub + j
+            c, d = ((i + 1) % seg) * sub + (j + 1) % sub, i * sub + (j + 1) % sub
+            f.append((a, b, c, d))
+    o = mesh("aro", v, f)
+    o.location = loc
+    o.rotation_euler = rot
+    return finish(o, m, parent)
+
+
+def prism(loc, pts, depth, m, parent=None, rot=(0, 0, 0), bevel=0.02):
+    """Extruye un polígono dibujado en el plano XZ (de frente a la cámara)."""
+    n = len(pts)
+    v = [(x, -depth / 2, z) for x, z in pts] + [(x, depth / 2, z) for x, z in pts]
+    f = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))]
+    f += [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)]
+    o = mesh("prisma", v, f)
+    o.location = loc
+    o.rotation_euler = rot
+    return finish(o, m, parent, bevel)
+
+
+def tube(points, r, m, parent=None):
+    cu = bpy.data.curves.new("tubo", "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = r
+    cu.bevel_resolution = 4
+    cu.use_fill_caps = True
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(points) - 1)
+    for p, c in zip(sp.points, points):
+        p.co = (*c, 1)
+    o = link(bpy.data.objects.new("tubo", cu))
+    cu.materials.append(m)
+    if parent:
+        o.parent = parent
+    return o
+
+
+def smooth01(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def pulse(t, at, width=0.16):
+    """Campana periódica centrada en `at` (en fracción del bucle)."""
+    d = abs((t - at + 0.5) % 1.0 - 0.5)
+    return smooth01(1 - d / width)
+
+
+# ---------------------------------------------------------------- piezas
+
+
+def island(w, d, h=0.5, top="#e9d9ae", side="#c59a66", center=(0, 0)):
+    cx, cy = center
+    box((cx, cy, -0.12), (w, d, 0.24), mat(top, 0.85), bevel=0.11)
+    box((cx, cy, -0.24 - h / 2), (w * 0.96, d * 0.96, h), mat(side, 0.9), bevel=0.14)
+
+
+class Water:
+    def __init__(self, x0, x1, y0, y1, z, color="#2f8fd8", warm="#ff7a45", nx=46, ny=30, amp=0.06):
+        self.amp, self.z = amp, z
+        verts, faces = [], []
+        for j in range(ny + 1):
+            for i in range(nx + 1):
+                verts.append((x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny, z))
+        for j in range(ny):
+            for i in range(nx):
+                a = j * (nx + 1) + i
+                faces.append((a, a + 1, a + nx + 2, a + nx + 1))
+        self.obj = mesh("mar", verts, faces)
+        self.base = verts
+        self.x0, self.x1, self.y0, self.y1 = x0, x1, y0, y1
+        m = mat(color, 0.2, name=f"mar{x0}{y0}{color}")
+        self.obj.data.materials.append(m)
+        self.warm_m = m
+        self.warm = bool(warm)
+        if warm:
+            # mancha de agua caliente con borde difuminado (mezcla de colores según la distancia al centro)
+            nt = m.node_tree
+            bsdf = nt.nodes["Principled BSDF"]
+            cx, cy = x0 + (x1 - x0) * 0.45, y0 + (y1 - y0) * 0.45
+            rx, ry = (x1 - x0) * 0.46, (y1 - y0) * 0.44
+            geo = nt.nodes.new("ShaderNodeTexCoord")
+
+            def vmath(op, a_, b_):
+                n = nt.nodes.new("ShaderNodeVectorMath")
+                n.operation = op
+                nt.links.new(a_, n.inputs[0])
+                n.inputs[1].default_value = b_
+                return n.outputs[0]
+
+            v = vmath("SUBTRACT", geo.outputs["Object"], (cx, cy, 0))
+            v = vmath("MULTIPLY", v, (1 / rx, 1 / ry, 0))
+            length = nt.nodes.new("ShaderNodeVectorMath")
+            length.operation = "LENGTH"
+            nt.links.new(v, length.inputs[0])
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = 1.6
+            nt.links.new(geo.outputs["Object"], noise.inputs["Vector"])
+            add = nt.nodes.new("ShaderNodeMath")
+            add.operation = "ADD"
+            nt.links.new(length.outputs["Value"], add.inputs[0])
+            nt.links.new(noise.outputs["Fac"], add.inputs[1])
+            ramp = nt.nodes.new("ShaderNodeValToRGB")
+            els = ramp.color_ramp.elements
+            els[0].position, els[0].color = 0.55, hexc("#ff4a2f")
+            els[1].position, els[1].color = 1.0, hexc(color)
+            mid = els.new(0.78)
+            mid.color = hexc(warm)
+            half = nt.nodes.new("ShaderNodeMath")
+            half.operation = "MULTIPLY"
+            half.inputs[1].default_value = 0.66
+            nt.links.new(add.outputs[0], half.inputs[0])
+            nt.links.new(half.outputs[0], ramp.inputs["Fac"])
+            nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+            nt.links.new(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
+        # faldón frontal y lateral para que el agua tenga volumen
+        side = mat("#1f6fb5", 0.35)
+        box(((x0 + x1) / 2, y0 + 0.02, z - 0.2), (x1 - x0, 0.06, 0.34), side, bevel=0.01)
+        box((x0 + 0.02, (y0 + y1) / 2, z - 0.2), (0.06, y1 - y0, 0.34), side, bevel=0.01)
+        box(((x0 + x1) / 2, (y0 + y1) / 2, z - 0.28), (x1 - x0 - 0.05, y1 - y0 - 0.05, 0.16), side, bevel=0.01)
+
+    def height(self, x, y, t):
+        return self.amp * (math.sin(x * 3.0 + y * 1.4 + TAU * t * 2) * 0.6 + math.sin(y * 4.2 - x * 1.1 - TAU * t * 3) * 0.4)
+
+    def update(self, t):
+        co = []
+        for x, y, z in self.base:
+            edge = 0 if (x in (self.x0, self.x1) or y in (self.y0, self.y1)) else 1
+            co.extend((x, y, z + edge * self.height(x, y, t)))
+        self.obj.data.vertices.foreach_set("co", co)
+        self.obj.data.update()
+        if self.warm:
+            emit_strength(self.warm_m, 0.06 + 0.2 * (0.5 + 0.5 * math.sin(TAU * t * 2)))
+
+
+class Thermo:
+    def __init__(self, loc, h=1.5, parent=None):
+        n = empty(loc, parent)
+        glass = mat("#ffffff", 0.1, alpha=0.35)
+        red = mat("#e5362f", 0.3, emit=0.5)
+        cyl((0, 0, h / 2 + 0.2), 0.14, h, glass, n)
+        sphere((0, 0, h + 0.2), 0.14, glass, n)
+        sphere((0, 0, 0.2), 0.25, red, n)
+        self.h = h
+        self.col = cyl((0, 0, 0.2), 0.075, 1, red, n, bevel=0)
+        for k in range(5):
+            box((0.17, -0.06, 0.55 + k * (h - 0.5) / 4), (0.12, 0.03, 0.035), mat("#31485f"), n, bevel=0.005)
+
+    def set(self, level):
+        h = 0.12 + level * (self.h - 0.18)
+        self.col.scale = (1, 1, h)
+        self.col.location.z = 0.2 + h / 2
+
+
+class Cloud:
+    def __init__(self, loc, s=1.0, color="#f4f8ff"):
+        self.base = Vector(loc)
+        self.n = empty(loc)
+        m = mat(color, 0.95)
+        for x, y, z, r in ((0, 0, 0, 0.55), (-0.55, 0, -0.12, 0.4), (0.55, 0.05, -0.1, 0.42),
+                           (-0.2, -0.2, 0.18, 0.36), (0.25, 0.1, 0.25, 0.4), (0.95, 0, -0.22, 0.25), (-0.95, 0, -0.22, 0.24)):
+            sphere((x * s, y * s, z * s), r * s, m, self.n, seg=32)
+
+    def update(self, t, phase=0.0):
+        self.n.location = self.base + Vector((0.1 * math.sin(TAU * (t + phase)), 0, 0.06 * math.sin(TAU * (2 * t + phase))))
+
+
+class Rain:
+    def __init__(self, center, wx, wy, top, bottom, n=40, seed=3):
+        rnd = random.Random(seed)
+        m = mat("#2d8cff", 0.2, emit=0.5)
+        self.top, self.bottom = top, bottom
+        self.drops = []
+        for _ in range(n):
+            x = center[0] + rnd.uniform(-wx, wx)
+            y = center[1] + rnd.uniform(-wy, wy)
+            o = sphere((x, y, top), 0.045, m, scale=(0.8, 0.8, 2.4), seg=10)
+            self.drops.append((o, rnd.random(), rnd.choice((3, 4))))
+
+    def update(self, t):
+        for o, ph, speed in self.drops:
+            k = (ph + t * speed) % 1.0
+            o.location.z = self.top + (self.bottom - self.top) * k
+            s = min(1.0, k * 6, (1 - k) * 6)
+            o.scale = (0.8 * s, 0.8 * s, 2.4 * s)
+
+
+class Mosquito:
+    def __init__(self, s=1.0):
+        self.n = empty()
+        self.n.scale = (s, s, s)
+        dark = mat("#242b3a", 0.4)
+        wing = mat("#bfe3ff", 0.15, alpha=0.55, emit=0.15)
+        white = mat("#f5f7fa", 0.5)
+        sphere((0.02, 0, 0), 0.13, dark, self.n, scale=(1.1, 0.9, 0.9))
+        sphere((-0.24, 0, -0.04), 0.12, dark, self.n, scale=(1.8, 0.75, 0.75), rot=(0, -0.25, 0))
+        for k in range(3):
+            torus((-0.17 - k * 0.1, 0, -0.025 - k * 0.025), 0.085 - k * 0.01, 0.014, white, self.n, rot=(0, math.pi / 2 - 0.25, 0), seg=24, sub=6)
+        sphere((0.19, 0, 0.04), 0.085, dark, self.n)
+        for y in (-0.055, 0.055):
+            sphere((0.23, y, 0.065), 0.035, mat("#ff4d3d", 0.2, emit=0.8), self.n, seg=12)
+        tube([(0.25, 0, 0.01), (0.37, 0, -0.07), (0.45, 0, -0.17)], 0.013, dark, self.n)
+        for x, dx in ((0.08, 0.2), (-0.01, 0.0), (-0.1, -0.22)):
+            for side in (-1, 1):
+                tube([(x, side * 0.06, -0.06), (x + dx * 0.6, side * 0.24, -0.02), (x + dx, side * 0.34, -0.3)], 0.011, dark, self.n)
+        self.wings = []
+        for side in (-1, 1):
+            hinge = empty((0, side * 0.06, 0.09), self.n)
+            sphere((-0.1, side * 0.21, 0), 0.22, wing, hinge, scale=(0.75, 1.0, 0.05), rot=(0, 0, side * 0.35))
+            self.wings.append((hinge, side))
+
+    def update(self, t, pos, heading, wing_cycles=40):
+        self.n.location = pos
+        self.n.rotation_euler = (0.08 * math.sin(TAU * t * 6), 0.1 * math.sin(TAU * t * 4), heading)
+        a = 0.55 * math.sin(TAU * t * wing_cycles + 0.7)
+        for hinge, side in self.wings:
+            hinge.rotation_euler = (side * (0.25 + a), 0, 0)
+
+
+def house(loc, s=1.0, wall="#ffd9a0", roof="#d9573b", parent=None, rot=0.0):
+    n = empty(loc, parent)
+    n.scale = (s, s, s)
+    n.rotation_euler.z = rot
+    box((0, 0, 0.45), (1.2, 1.0, 0.9), mat(wall, 0.8), n)
+    prism((0, 0, 0.9), [(-0.74, 0), (0.74, 0), (0, 0.58)], 1.16, mat(roof, 0.65), n, bevel=0.035)
+    box((-0.22, -0.505, 0.3), (0.3, 0.05, 0.6), mat("#6b4a35"), n)
+    box((0.27, -0.505, 0.52), (0.3, 0.05, 0.28), mat("#9fd4ff", 0.1, emit=0.35), n)
+    return n
+
+
+def health_post(loc, s=1.0, parent=None):
+    n = empty(loc, parent)
+    n.scale = (s, s, s)
+    white, red = mat("#f7f9fc", 0.7), mat("#e5362f", 0.4, emit=0.25)
+    box((0, 0, 0.55), (1.45, 1.0, 1.1), white, n)
+    box((0, 0, 1.17), (1.6, 1.12, 0.16), mat("#1c5cab", 0.5), n)
+    box((0, -0.515, 0.78), (0.42, 0.04, 0.13), red, n, bevel=0.015)
+    box((0, -0.52, 0.78), (0.13, 0.04, 0.42), red, n, bevel=0.015)
+    box((0, -0.505, 0.26), (0.36, 0.05, 0.52), mat("#4a7fb8", 0.2), n)
+    for x in (-0.48, 0.48):
+        box((x, -0.505, 0.5), (0.24, 0.05, 0.3), mat("#9fd4ff", 0.1, emit=0.35), n)
+    return n
+
+
+def palm(loc, s=1.0, phase=0.0):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    trunk = [(0, 0, 0), (0.06, 0, 0.42), (0.16, 0, 0.82), (0.3, 0, 1.18)]
+    tube(trunk, 0.08, mat("#9a6a3f", 0.9), n)
+    crown = empty(trunk[-1], n)
+    leaf = mat("#2fa35a", 0.7)
+    for k in range(6):
+        a = TAU * k / 6 + 0.3
+        sphere((0.34 * math.cos(a), 0.34 * math.sin(a), -0.03), 0.4, leaf, crown, scale=(1, 0.28, 0.09), rot=(0, 0.35, a))
+    sphere((0.02, -0.06, -0.08), 0.09, mat("#7c4a22"), crown)
+    return crown, phase
+
+
+def sway(crown_phase, t):
+    crown, ph = crown_phase
+    crown.rotation_euler = (0.05 * math.sin(TAU * (t * 2 + ph)), 0.07 * math.sin(TAU * (t + ph)), 0.08 * math.sin(TAU * (t + ph)))
+
+
+def bucket(loc, s=1.0, color="#2f7fd0", parent=None):
+    n = empty(loc, parent)
+    n.scale = (s, s, s)
+    cyl((0, 0, 0.3), 0.27, 0.6, mat(color, 0.4), n, r2=0.36, cap=False, bevel=0)
+    cyl((0, 0, 0.04), 0.27, 0.06, mat(color, 0.4), n)
+    torus((0, 0, 0.6), 0.36, 0.035, mat("#d9ecff", 0.3), n)
+    cyl((0, 0, 0.5), 0.33, 0.02, mat("#59c3ff", 0.05, emit=0.3), n, bevel=0)
+    return n
+
+
+def tire(loc, s=1.0):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    torus((0, 0, 0.13), 0.28, 0.13, mat("#2b2f36", 0.8), n)
+    cyl((0, 0, 0.1), 0.18, 0.02, mat("#59c3ff", 0.05, emit=0.3), n, bevel=0)
+    return n
+
+
+class Ripple:
+    def __init__(self, loc, r, color="#d7f2ff", n=2):
+        self.items = []
+        for k in range(n):
+            m = mat(color, 0.2, emit=0.6, alpha=0.8, name=f"onda{loc}{k}")
+            o = torus(loc, r, 0.012, m, sub=6)
+            self.items.append((o, m, k / n))
+
+    def update(self, t, cycles=3):
+        for o, m, ph in self.items:
+            k = (t * cycles + ph) % 1.0
+            o.scale = (0.2 + 0.85 * k,) * 3
+            glow_alpha(m, 0.9 * (1 - k))
+
+
+class Pulse:
+    """Anillos que se expanden (alerta)."""
+
+    def __init__(self, loc, r, color="#ff3b30", n=3, rot=(0, 0, 0), thick=0.03):
+        self.items = []
+        for k in range(n):
+            m = mat(color, 0.3, emit=2.0, alpha=0.8, name=f"pulso{loc}{k}{color}")
+            o = torus(loc, r, thick, m, rot=rot, sub=8)
+            self.items.append((o, m, k / n))
+
+    def update(self, t, cycles=2, strength=1.0):
+        for o, m, ph in self.items:
+            k = (t * cycles + ph) % 1.0
+            o.scale = (0.25 + k,) * 3
+            glow_alpha(m, (1 - k) ** 1.5 * 0.9 * strength)
+
+
+class Flow:
+    """Puntos que viajan por un arco: «esto lleva a aquello»."""
+
+    def __init__(self, a, b, lift=0.8, n=7, color="#ffffff", r=0.055):
+        self.a, self.b, self.lift = Vector(a), Vector(b), lift
+        m = mat(color, 0.3, emit=1.1)
+        self.dots = [(sphere(a, r, m, seg=12), k / n) for k in range(n)]
+
+    def update(self, t, cycles=2):
+        for o, ph in self.dots:
+            k = (ph + t * cycles) % 1.0
+            p = self.a.lerp(self.b, k)
+            p.z += self.lift * math.sin(math.pi * k)
+            o.location = p
+            s = min(1.0, k * 5, (1 - k) * 5)
+            o.scale = (s, s, s)
+
+
+def pin(loc, h, color, s=1.0, label_ring=False):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    m = mat(color, 0.35, emit=0.15, name=f"pin{loc}{color}")
+    cyl((0, 0, h / 2), 0.045, h, mat("#ffffff", 0.4), n)
+    head = sphere((0, 0, h + 0.12), 0.22, m, n)
+    cyl((0, 0, 0.02), 0.2, 0.03, mat(color, 0.6), n)
+    return n, head, m
+
+
+def check(loc, s=1.0):
+    n = empty(loc)
+    cyl((0, 0, 0), 0.42, 0.14, mat("#12a34a", 0.35, emit=0.25), n, rot=(math.pi / 2, 0, 0), bevel=0.04)
+    tube([(-0.2, -0.1, 0.0), (-0.05, -0.1, -0.15), (0.23, -0.1, 0.16)], 0.055, mat("#ffffff", 0.4, emit=0.4), n)
+    n.scale = (s, s, s)
+    return n
+
+
+def bell(loc, s=1.0):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    gold = mat("#ffb81f", 0.3, emit=0.25, metal=0.2)
+    sphere((0, 0, 0.12), 0.27, gold, n, scale=(1, 1, 1.15))
+    cyl((0, 0, -0.08), 0.37, 0.22, gold, n, r2=0.27)
+    torus((0, 0, -0.19), 0.37, 0.04, gold, n)
+    sphere((0, 0, -0.28), 0.09, gold, n)
+    sphere((0, 0, 0.46), 0.07, gold, n)
+    return n
+
+
+def person(loc, s=1.0, shirt="#7a5cd6"):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    for x in (-0.1, 0.1):
+        cyl((x, 0, 0.22), 0.075, 0.44, mat("#2f4560"), n)
+    cyl((0, 0, 0.66), 0.23, 0.5, mat(shirt, 0.7), n, r2=0.17, bevel=0.06)
+    sphere((0, 0, 1.12), 0.19, mat("#d99a6c", 0.7), n)
+    sphere((0, 0.02, 1.2), 0.19, mat("#3a271c", 0.9), n, scale=(1.05, 1.02, 0.75))
+    arm = empty((0.2, 0, 0.84), n)
+    tube([(0, 0, 0), (0.18, -0.1, -0.18), (0.36, -0.18, -0.14)], 0.055, mat(shirt, 0.7), arm)
+    tube([(-0.2, 0, 0.84), (-0.31, 0, 0.55), (-0.33, -0.05, 0.38)], 0.055, mat(shirt, 0.7), n)
+    return n, arm
+
+
+# ---------------------------------------------------------------- escenas
+# Cada una devuelve (camara, actualizar). camara = (objetivo, ancho_ortográfico, elevación°, azimut°)
+
+
+def scene_hero():
+    """Del mar caliente a la alerta, en cinco pasos que se iluminan uno tras otro."""
+    island(10.6, 5.0, center=(0.4, 0))
+    water = Water(-4.8, -1.55, -2.42, 2.42, 0.1, nx=34, ny=44, amp=0.075)
+    # 1. mar caliente
+    buoy = empty((-3.35, -0.55, 0.15))
+    torus((0, 0, 0.05), 0.34, 0.13, mat("#ffb81f", 0.45), buoy)
+    thermo = Thermo((0, 0, -0.05), 1.65, buoy)
+    heat = []
+    for k, (x, y) in enumerate(((-4.0, 0.5), (-2.55, 0.15), (-3.5, 1.4), (-2.3, -1.35), (-4.2, -1.35))):
+        m = mat("#ff8a4c", 0.3, emit=1.0, alpha=0.7, name=f"calor{k}")
+        pts = [(0.09 * math.sin(i * 1.1), 0, i * 0.09) for i in range(8)]
+        o = tube(pts, 0.032, m)
+        heat.append((o, m, x, y, k / 5))
+    # 2. nube y lluvia
+    cloud = Cloud((-0.65, 0.85, 3.15), 0.95, "#e7eefb")
+    rain = Rain((-0.65, 0.75), 1.05, 0.65, 2.65, 0.1, n=46)
+    # 3. casa y criaderos
+    house((0.15, 1.25, 0), 0.95)
+    bk = bucket((0.4, -0.85, 0), 1.15)
+    tire((1.25, -0.25, 0), 0.95)
+    ripple = Ripple((0.4, -0.85, 0.6), 0.34)
+    # 4. zancudos
+    m1, m2, m3 = Mosquito(1.35), Mosquito(0.85), Mosquito(0.7)
+    # 5. puesto de salud y alerta
+    health_post((3.85, 0.75, 0), 1.08)
+    bl = bell((3.85, 0.55, 2.35), 1.0)
+    alert = Pulse((3.85, 0.55, 2.3), 0.85, rot=(math.pi / 2, 0, 0), thick=0.028)
+    beacon_m = mat("#ff3b30", 0.2, emit=2.0, name="baliza")
+    cyl((4.35, 0.75, 1.39), 0.12, 0.2, beacon_m)
+    family = person((3.0, -0.95, 0), 0.85)
+    person((3.6, -1.15, 0), 0.62, "#eb6834")
+    palms = [palm((-1.05, 1.9, 0), 1.0, 0.1), palm((5.15, -1.5, 0), 0.9, 0.55), palm((2.05, 1.85, 0), 0.75, 0.8)]
+    flows = [
+        Flow((-2.75, -0.6, 1.5), (-1.55, 0.5, 2.8), 0.5),
+        Flow((-0.75, 0.2, 2.2), (0.25, -0.8, 0.95), 0.35),
+        Flow((0.75, -0.85, 0.9), (1.75, -0.6, 1.5), 0.45),
+        Flow((2.15, -0.35, 1.75), (3.15, 0.3, 2.3), 0.4),
+    ]
+    stage_x = (-3.35, -0.65, 0.4, 1.85, 3.85)
+    stage_y = (-0.55, 0.15, -0.85, -0.55, -0.35)
+    halos = []
+    for k in range(5):
+        hm = mat("#ffffff", 0.3, emit=1.6, alpha=0.0, name=f"foco{k}")
+        z = 0.27 if k == 0 else 0.03
+        halos.append((torus((stage_x[k], stage_y[k], z), 0.72, 0.035, hm), hm))
+    bell_base = bl.location.copy()
+
+    def update(t):
+        water.update(t)
+        buoy.location.z = 0.14 + 0.05 * math.sin(TAU * t * 2)
+        buoy.rotation_euler.y = 0.07 * math.sin(TAU * t * 2 + 1)
+        thermo.set(0.45 + 0.5 * smooth01(0.5 - 0.5 * math.cos(TAU * t)) if t < 0.5 else 0.95 - 0.5 * smooth01((t - 0.55) / 0.45))
+        for o, m, x, y, ph in heat:
+            k = (t * 3 + ph) % 1.0
+            o.location = (x, y, 0.2 + k * 1.1)
+            glow_alpha(m, 0.85 * math.sin(math.pi * k))
+        cloud.update(t)
+        rain.update(t)
+        ripple.update(t, 4)
+        a = TAU * t
+        m1.update(t, (1.85 + 0.42 * math.cos(a * 2), -0.65 + 0.38 * math.sin(a * 2), 1.65 + 0.2 * math.sin(a * 4)), math.pi - 0.45 + 0.35 * math.sin(a * 2))
+        m2.update(t + 0.3, (0.7 + 0.55 * math.cos(-a * 2 + 2), -0.75 + 0.4 * math.sin(-a * 2 + 2), 1.15 + 0.15 * math.sin(a * 6)), 0.4 + 0.6 * math.sin(a * 2))
+        m3.update(t + 0.6, (1.4 + 0.3 * math.cos(a * 3), 0.15 + 0.3 * math.sin(a * 3), 1.25 + 0.12 * math.sin(a * 5)), -2.4 + 0.5 * math.sin(a * 3))
+        for f in flows:
+            f.update(t, 4)
+        strong = pulse(t, 0.9, 0.22)
+        alert.update(t, 4, 0.35 + 0.65 * strong)
+        bl.rotation_euler.y = (0.12 + 0.28 * strong) * math.sin(TAU * t * 12)
+        bl.location = bell_base + Vector((0, 0, 0.05 * math.sin(TAU * t * 2)))
+        emit_strength(beacon_m, 0.5 + 4.0 * (0.5 + 0.5 * math.sin(TAU * t * 8)))
+        family[1].rotation_euler.y = -0.15 + 0.15 * math.sin(TAU * t * 4)
+        for p in palms:
+            sway(p, t)
+        for k, (o, hm) in enumerate(halos):
+            v = pulse(t, 0.1 + 0.2 * k, 0.14)
+            glow_alpha(hm, 0.95 * v)
+            o.scale = (0.75 + 0.35 * v,) * 3
+
+    return ((0.35, -0.2, 1.32), 11.3, 30, -4), update
+
+
+def scene_ciudadano():
+    """Mira el semáforo, tapa el agua y avisa."""
+    island(6.2, 4.2, top="#cfe6b8")
+    house((-1.55, 0.7, 0), 1.25)
+    # semáforo
+    cyl((1.7, 0.5, 0.55), 0.09, 1.1, mat("#33415c"))
+    box((1.7, 0.5, 1.95), (0.78, 0.45, 1.85), mat("#252f45", 0.5), bevel=0.2)
+    lights = []
+    for z, col, name in ((2.52, "#ff3b30", "sr"), (1.95, "#ffb81f", "sa"), (1.38, "#18c25a", "sv")):
+        m = mat(col, 0.25, emit=0.1, name=name)
+        sphere((1.7, 0.27, z), 0.23, m, scale=(1, 0.45, 1))
+        lights.append(m)
+    ring = Pulse((1.7, 0.2, 2.52), 0.55, rot=(math.pi / 2, 0, 0), thick=0.022)
+    bk = bucket((0.55, -0.9, 0), 1.2)
+    lid = empty((0.55, -0.9, 1.6))
+    cyl((0, 0, 0), 0.47, 0.09, mat("#ff8a4c", 0.4), lid)
+    sphere((0, 0, 0.1), 0.1, mat("#ff8a4c", 0.4), lid)
+    ok = check((0.55, -1.0, 1.65), 0.85)
+    pn, arm = person((-0.5, -0.95, 0), 1.15, "#1c5cab")
+    mq = Mosquito(1.0)
+    p = palm((-2.5, -1.1, 0), 0.85)
+    tire((2.35, -1.1, 0), 0.9)
+
+    def update(t):
+        for k, m in enumerate(lights):
+            emit_strength(m, (2.2 + 1.2 * math.sin(TAU * t * 6)) if k == 0 else 0.04)
+        ring.update(t, 3)
+        # la tapa baja, se queda y sube
+        down = smooth01((t - 0.18) / 0.22) * (1 - smooth01((t - 0.82) / 0.16))
+        lid.location.z = 1.75 - 0.97 * down
+        lid.rotation_euler.y = -0.35 * (1 - down)
+        arm.rotation_euler.y = -0.35 * (1 - down) + 0.1 * down
+        v = smooth01((t - 0.44) / 0.1) * (1 - smooth01((t - 0.8) / 0.08))
+        ok.scale = (0.85 * v * (1 + 0.25 * math.sin(math.pi * v)),) * 3
+        ok.location.z = 1.4 + 0.4 * v
+        # el zancudo se aleja cuando el balde queda tapado
+        away = down
+        a = TAU * t
+        mq.update(t, (0.75 + 0.35 * math.cos(a * 2) - 1.6 * away * 0.0 + 1.9 * away, -0.8 + 0.3 * math.sin(a * 2), 1.45 + 0.15 * math.sin(a * 4) + 1.5 * away), math.pi - 0.4 + math.sin(a * 2) * 0.4)
+        mq.n.scale = (1 - 0.8 * away,) * 3
+        sway(p, t)
+
+    return ((0.0, -0.1, 1.15), 7.0, 24, -8), update
+
+
+def _map_base():
+    island(6.4, 4.4, top="#dcefc4", side="#8fb877")
+    Water(-3.18, -1.55, -2.18, 2.18, 0.04, color="#3d9be0", warm=None, nx=16, ny=36, amp=0.03)
+    for k, (x, y, r) in enumerate(((1.9, 1.3, 0.75), (2.45, 0.7, 0.55), (1.2, 1.65, 0.45))):
+        cyl((x, y, r * 0.45), r, r * 0.9, mat("#79b565", 0.9), r2=0.04, seg=7)
+    tube([(-1.3, -1.8, 0.03), (-0.6, -0.9, 0.03), (0.1, -0.4, 0.03), (0.35, 0.5, 0.03), (-0.25, 1.4, 0.03)], 0.07, mat("#f6efdb", 0.9))
+    tube([(0.1, -0.4, 0.035), (1.2, -0.75, 0.035), (2.5, -0.55, 0.035)], 0.07, mat("#f6efdb", 0.9))
+
+
+def scene_autoridad():
+    """Mapa: la lupa encuentra el distrito en rojo."""
+    _map_base()
+    pins = [pin((-0.55, 0.85, 0), 0.55, "#18a84a"), pin((1.0, 0.45, 0), 0.75, "#ffb81f"),
+            pin((1.7, -1.15, 0), 0.45, "#18a84a"), pin((-0.95, -0.95, 0), 0.7, "#ffb81f"),
+            pin((0.45, -0.65, 0), 1.35, "#ff3b30", 1.15)]
+    alert = Pulse((0.45, -0.65, 0.06), 0.95)
+    house((-0.05, 0.95, 0), 0.4)
+    house((1.45, -0.15, 0), 0.38, "#bfe0ff", "#1c5cab")
+    health_post((2.3, -1.45, 0), 0.4)
+    lens = empty()
+    torus((0, 0, 0), 0.62, 0.075, mat("#1c3f72", 0.3, metal=0.4), lens, rot=(math.pi / 2, 0, 0))
+    cyl((0, 0, 0), 0.6, 0.02, mat("#cfeaff", 0.03, alpha=0.22, emit=0.2), lens, rot=(math.pi / 2, 0, 0), bevel=0)
+    tube([(0.44, 0, -0.44), (0.95, 0, -0.95)], 0.1, mat("#1c3f72", 0.4), lens)
+    stops = [Vector((-0.55, -1.45, 1.0)), Vector((1.1, -1.2, 1.1)), Vector((0.45, -1.5, 1.55))]
+
+    def update(t):
+        if t < 0.25:
+            pos = stops[0].lerp(stops[1], smooth01((t - 0.06) / 0.19))
+        elif t < 0.5:
+            pos = stops[1].lerp(stops[2], smooth01((t - 0.3) / 0.18))
+        elif t < 0.82:
+            pos = stops[2]
+        else:
+            pos = stops[2].lerp(stops[0], smooth01((t - 0.82) / 0.18))
+        lens.location = pos + Vector((0, 0, 0.04 * math.sin(TAU * t * 4)))
+        found = smooth01((t - 0.45) / 0.1) * (1 - smooth01((t - 0.84) / 0.1))
+        alert.update(t, 4, 0.35 + 0.65 * found)
+        for k, (n, head, m) in enumerate(pins):
+            bob = 0.05 * math.sin(TAU * (t * 2 + k * 0.2))
+            head.location.z = n_h[k] + bob
+        head = pins[-1][1]
+        head.scale = (1 + 0.4 * found,) * 3
+        emit_strength(pins[-1][2], 0.3 + 1.6 * found * (0.6 + 0.4 * math.sin(TAU * t * 8)))
+
+    n_h = [p[1].location.z for p in pins]
+    return ((0.0, -0.1, 0.75), 7.1, 33, 0), update
+
+
+def scene_plan():
+    """La brigada recorre los distritos y los pasa de rojo a verde."""
+    _map_base()
+    route = [Vector((-1.15, -1.6, 0)), Vector((-0.5, -0.82, 0)), Vector((0.12, -0.42, 0)), Vector((1.2, -0.76, 0)), Vector((2.5, -0.56, 0))]
+    spots = [((-0.95, -0.55, 0), 0.14), ((0.35, 0.2, 0), 0.42), ((1.35, -0.15, 0), 0.66)]
+    pins = []
+    for k, (loc, at) in enumerate(spots):
+        n, head, _ = pin(loc, 0.95, "#ff3b30")
+        m = mat("#ff3b30", 0.35, emit=0.2, name=f"estado{k}")
+        head.data.materials[0] = m
+        for ch in n.children:
+            if abs(ch.location.z - 0.02) < 1e-4:  # la base del pin cambia de color con la cabeza
+                ch.data.materials[0] = m
+        ck = check((loc[0], loc[1] - 0.1, 1.75), 0.4)
+        ring = Pulse((loc[0], loc[1], 0.05), 0.6, n=2)
+        pins.append((m, ck, ring, at, head))
+    truck = empty()
+    white, blue = mat("#ffffff", 0.45), mat("#1c5cab", 0.4)
+    box((-0.12, 0, 0.42), (0.68, 0.46, 0.46), white, truck, bevel=0.08)
+    box((0.37, 0, 0.34), (0.32, 0.44, 0.32), blue, truck, bevel=0.09)
+    box((0.47, 0, 0.43), (0.14, 0.38, 0.12), mat("#9fd4ff", 0.08, emit=0.4), truck)
+    box((-0.12, -0.24, 0.44), (0.26, 0.02, 0.08), mat("#e5362f", 0.3, emit=0.5), truck, bevel=0.008)
+    box((-0.12, -0.245, 0.44), (0.08, 0.02, 0.26), mat("#e5362f", 0.3, emit=0.5), truck, bevel=0.008)
+    siren = mat("#ff9f1a", 0.2, emit=2, name="sirena")
+    sphere((0.1, 0, 0.7), 0.08, siren, truck)
+    for x in (-0.3, 0.34):
+        for y in (-0.24, 0.24):
+            cyl((x, y, 0.16), 0.14, 0.1, mat("#232a36", 0.8), truck, rot=(math.pi / 2, 0, 0))
+    truck.scale = (1.15,) * 3
+    lengths = [(route[i + 1] - route[i]).length for i in range(len(route) - 1)]
+    total = sum(lengths)
+
+    def along(k):
+        d = k * total
+        for i, ln in enumerate(lengths):
+            if d <= ln or i == len(lengths) - 1:
+                a, b = route[i], route[i + 1]
+                return a.lerp(b, min(1, d / ln)), math.atan2(b.y - a.y, b.x - a.x)
+            d -= ln
+
+    health_post((-0.75, 1.3, 0), 0.45)
+    house((0.9, 0.95, 0), 0.38)
+    house((2.1, -1.5, 0), 0.38, "#bfe0ff", "#1c5cab")
+
+    def update(t):
+        k = smooth01(t / 0.9) if t < 0.9 else 1.0
+        pos, heading = along(k)
+        h2 = along(min(1, k + 0.04))[1]
+        truck.location = pos + Vector((0, 0, 0.03 + 0.02 * abs(math.sin(TAU * t * 14))))
+        truck.rotation_euler.z = (heading + h2) / 2
+        fade = smooth01(t / 0.04) * (1 - smooth01((t - 0.93) / 0.06))
+        truck.scale = (1.15 * fade,) * 3
+        emit_strength(siren, 0.4 + 5 * (0.5 + 0.5 * math.sin(TAU * t * 16)))
+        for m, ck, ring, at, head in pins:
+            done = smooth01((t - at) / 0.07) * (1 - smooth01((t - 0.94) / 0.05))
+            red, green = hexc("#ff3b30"), hexc("#16b455")
+            col = tuple(red[i] + (green[i] - red[i]) * done for i in range(4))
+            b = m.node_tree.nodes["Principled BSDF"]
+            b.inputs["Base Color"].default_value = col
+            b.inputs["Emission Color"].default_value = col
+            ring.update(t, 5, 1 - done)
+            ck.scale = (0.45 * done * (1 + 0.5 * math.sin(math.pi * done)),) * 3
+            head.scale = (1 + 0.35 * math.sin(math.pi * done),) * 3
+
+    return ((0.0, -0.1, 0.75), 7.1, 33, 0), update
+
+
+def scene_impacto():
+    """Agua, pruebas, camas y cultivos: lo que hay que asegurar."""
+    island(6.6, 4.0, top="#e9d9ae")
+    items = []
+
+    def pedestal(x, y, color):
+        cyl((x, y, 0.07), 0.68, 0.14, mat(color, 0.7), bevel=0.05)
+        n = empty((x, y, 0.2))
+        items.append(n)
+        return n
+
+    water = pedestal(-2.1, 0.45, "#8cc8f5")
+    cyl((0, 0, 0.55), 0.4, 0.85, mat("#2f8fd8", 0.15, alpha=0.82), water, bevel=0.15)
+    cyl((0, 0, 1.08), 0.14, 0.22, mat("#1c5cab"), water)
+    for z in (0.35, 0.72):
+        torus((0, 0, z), 0.4, 0.025, mat("#d9ecff"), water)
+    kit = pedestal(-0.95, -0.85, "#ffc9c2")
+    box((0, 0, 0.42), (0.95, 0.5, 0.65), mat("#ffffff", 0.5), kit, bevel=0.1)
+    box((0, -0.26, 0.42), (0.38, 0.03, 0.12), mat("#e5362f", 0.3, emit=0.4), kit, bevel=0.01)
+    box((0, -0.265, 0.42), (0.12, 0.03, 0.38), mat("#e5362f", 0.3, emit=0.4), kit, bevel=0.01)
+    tube([(-0.2, 0, 0.76), (-0.18, 0, 0.94), (0.18, 0, 0.94), (0.2, 0, 0.76)], 0.05, mat("#33415c"), kit)
+    bed = pedestal(0.65, 0.65, "#c9d7ff")
+    box((0, 0, 0.32), (1.15, 0.6, 0.14), mat("#4a6fa8"), bed)
+    box((0.03, 0, 0.47), (1.08, 0.56, 0.2), mat("#ffffff", 0.8), bed, bevel=0.09)
+    box((-0.36, 0, 0.64), (0.3, 0.42, 0.14), mat("#9fd4ff", 0.8), bed, bevel=0.07)
+    box((-0.6, 0, 0.55), (0.1, 0.62, 0.6), mat("#4a6fa8"), bed)
+    for x in (-0.5, 0.5):
+        for y in (-0.22, 0.22):
+            cyl((x, y, 0.15), 0.04, 0.3, mat("#33415c"), bed)
+    rice = pedestal(1.2, -1.05, "#d8c28e")
+    for dx, dz, s in ((-0.28, 0.0, 1.0), (0.3, 0.0, 0.9), (0.0, 0.42, 0.85)):
+        sphere((dx, 0, 0.28 + dz), 0.32 * s, mat("#f2e3bd", 0.95), rice, scale=(1, 0.85, 1.05))
+        torus((dx, 0, 0.28 + dz + 0.28 * s), 0.1 * s, 0.035, mat("#b98a3f"), rice)
+    fruit = pedestal(2.45, 0.35, "#c8e8a8")
+    for k in range(4):
+        pts = []
+        for i in range(9):
+            a = -0.2 + 1.7 * i / 8
+            pts.append((-0.35 + 0.55 * math.cos(a) + k * 0.05, -0.05 + k * 0.12, 0.75 - 0.52 * math.sin(a) - k * 0.03))
+        tube(pts, 0.085, mat("#ffd21f", 0.5), fruit)
+    sphere((-0.28, -0.35, 0.34), 0.27, mat("#ff9a2f", 0.45), fruit, scale=(1, 0.9, 1.18), rot=(0, 0.35, 0))
+    sphere((-0.24, -0.37, 0.67), 0.09, mat("#2fa35a"), fruit, scale=(1.6, 0.5, 0.35))
+    cloud = Cloud((-0.5, 1.2, 2.55), 0.65, "#dfe8f8")
+    rain = Rain((-0.5, 1.0), 0.75, 0.45, 2.2, 0.15, n=22)
+    p = palm((-2.7, -1.2, 0), 0.75)
+
+    def update(t):
+        for k, n in enumerate(items):
+            v = pulse(t, 0.1 + 0.2 * k, 0.17)
+            n.location.z = 0.2 + 0.35 * v
+            n.rotation_euler.z = 0.28 * math.sin(TAU * (t + k * 0.13))
+            n.scale = (1 + 0.14 * v,) * 3
+        cloud.update(t)
+        rain.update(t)
+        sway(p, t)
+
+    return ((0.0, -0.05, 0.95), 7.2, 28, 0), update
+
+
+def scene_nino2027():
+    """El mar se calienta y la probabilidad sube temporada tras temporada."""
+    island(6.6, 4.2, top="#e9d9ae")
+    water = Water(-3.18, -0.4, -2.05, 2.05, 0.1, nx=28, ny=36, amp=0.09)
+    buoy = empty((-1.85, -0.6, 0.15))
+    torus((0, 0, 0.05), 0.34, 0.13, mat("#ffb81f", 0.45), buoy)
+    thermo = Thermo((0, 0, -0.05), 1.7, buoy)
+    sun = empty((-2.1, 1.3, 2.45))
+    sphere((0, 0, 0), 0.48, mat("#ffb81f", 0.4, emit=1.3), sun)
+    rays = empty((0, 0, 0), sun)
+    for k in range(10):
+        a = TAU * k / 10
+        tube([(0.64 * math.cos(a), 0, 0.64 * math.sin(a)), (0.86 * math.cos(a), 0, 0.86 * math.sin(a))], 0.045, mat("#ffb81f", 0.4, emit=1.0), rays)
+    bars = []
+    for k, (h, col) in enumerate(((0.7, "#7fb6ee"), (1.15, "#ffb81f"), (1.75, "#ff7a2f"), (2.2, "#f0452f"), (1.35, "#ff9a3d"))):
+        o = box((0.35 + k * 0.6, -0.35, h / 2), (0.42, 0.42, h), mat(col, 0.45, emit=0.12), bevel=0.07)
+        bars.append((o, h))
+    for k in range(3):
+        n = empty((0.65 + k * 0.95, 1.25, 0))
+        box((0, 0, 0.45), (0.72, 0.16, 0.78), mat("#ffffff", 0.6), n)
+        box((0, -0.02, 0.8), (0.76, 0.2, 0.2), mat("#1c5cab" if k != 1 else "#e5362f", 0.4), n)
+        for i in range(3):
+            for j in range(2):
+                box((-0.2 + i * 0.2, -0.09, 0.26 + j * 0.22), (0.11, 0.03, 0.12), mat("#c4d3e8"), n, bevel=0.01)
+    waves = Flow((-1.5, -0.2, 1.4), (0.35, -0.5, 1.3), 0.8, color="#ff8a4c", r=0.075)
+    p = palm((2.9, -1.45, 0), 0.8)
+
+    def update(t):
+        water.update(t)
+        buoy.location.z = 0.14 + 0.06 * math.sin(TAU * t * 2)
+        up = smooth01(t / 0.55) * (1 - smooth01((t - 0.86) / 0.14))
+        thermo.set(0.3 + 0.68 * up)
+        for k, (o, h) in enumerate(bars):
+            g = smooth01((t - 0.08 - k * 0.09) / 0.2) * (1 - smooth01((t - 0.88) / 0.11))
+            s = 0.08 + 0.92 * g
+            o.scale.z = s
+            o.location.z = h * s / 2
+        sun.scale = (1 + 0.1 * math.sin(TAU * t * 2),) * 3
+        rays.rotation_euler.y = TAU * t / 5
+        waves.update(t, 2)
+        sway(p, t)
+
+    return ((0.0, -0.05, 1.15), 7.2, 25, 0), update
+
+
+def scene_modelo():
+    """Datos (lluvia, mar, casos) → modelo → semáforo de riesgo."""
+    island(7.0, 4.0, top="#dbe6f7", side="#8ea6c9")
+    cloud = Cloud((-2.35, 0.7, 2.15), 0.55)
+    rain = Rain((-2.35, 0.6), 0.55, 0.3, 1.9, 1.1, n=14)
+    water = Water(-3.0, -1.7, -1.6, -0.35, 0.12, nx=14, ny=12, amp=0.05)
+    sheet = empty((-1.75, 0.45, 0.05))
+    box((0, 0, 0.55), (0.85, 0.12, 1.05), mat("#ffffff", 0.6), sheet)
+    for k, (h, c) in enumerate(((0.28, "#2f8fd8"), (0.5, "#2f8fd8"), (0.72, "#eb6834"))):
+        box((-0.23 + k * 0.23, -0.08, 0.18 + h / 2), (0.14, 0.05, h), mat(c, 0.4, emit=0.2), sheet, bevel=0.015)
+    chip = empty((0.35, 0, 0.9))
+    box((0, 0, 0), (1.35, 0.75, 1.35), mat("#1c3f72", 0.35, metal=0.3), chip, bevel=0.2)
+    core_m = mat("#46d7ff", 0.2, emit=1.5, name="nucleo")
+    box((0, -0.38, 0), (0.68, 0.06, 0.68), core_m, chip, bevel=0.09)
+    gear = empty((0, -0.45, 0), chip)
+    torus((0, 0, 0), 0.19, 0.05, mat("#ffffff", 0.3, emit=0.5), gear, rot=(math.pi / 2, 0, 0))
+    for k in range(8):
+        a = TAU * k / 8
+        tube([(0.21 * math.cos(a), 0, 0.21 * math.sin(a)), (0.31 * math.cos(a), 0, 0.31 * math.sin(a))], 0.04, mat("#ffffff", 0.3, emit=0.5), gear)
+    for k in range(4):
+        for side in (-1, 1):
+            cyl((side * 0.76, 0, -0.45 + k * 0.3), 0.045, 0.2, mat("#ffb81f", 0.3, metal=0.5), chip, rot=(0, math.pi / 2, 0))
+    box((2.4, 0.2, 1.25), (0.7, 0.42, 1.75), mat("#252f45", 0.5), bevel=0.2)
+    lights = []
+    for z, col, name in ((1.8, "#ff3b30", "mr"), (1.25, "#ffb81f", "ma"), (0.7, "#18c25a", "mv")):
+        m = mat(col, 0.25, emit=0.1, name=name)
+        sphere((2.4, -0.01, z), 0.21, m, scale=(1, 0.45, 1))
+        lights.append(m)
+    flows = [Flow((-1.9, 0.3, 1.9), (-0.45, -0.2, 1.4), 0.45, color="#2f8fd8", r=0.07),
+             Flow((-2.25, -0.95, 0.4), (-0.4, -0.35, 0.65), 0.6, color="#ff8a4c", r=0.07),
+             Flow((-1.5, 0.2, 0.9), (-0.4, -0.2, 0.95), 0.25, color="#8a6fe8", r=0.06),
+             Flow((1.1, -0.2, 1.05), (2.0, -0.15, 1.25), 0.35, color="#12b89a", r=0.075)]
+    health_post((1.45, -1.25, 0), 0.45)
+    house((2.75, -1.15, 0), 0.45)
+
+    def update(t):
+        cloud.update(t)
+        rain.update(t)
+        water.update(t)
+        for f in flows:
+            f.update(t, 2)
+        chip.location.z = 0.95 + 0.08 * math.sin(TAU * t * 2)
+        chip.rotation_euler.z = 0.13 * math.sin(TAU * t)
+        gear.rotation_euler.y = TAU * t * 1.0
+        emit_strength(core_m, 0.8 + 1.4 * (0.5 + 0.5 * math.sin(TAU * t * 4)))
+        # el semáforo recorre verde → ámbar → rojo
+        active = 2 if t < 0.28 else 1 if t < 0.55 else 0
+        for k, m in enumerate(lights):
+            emit_strength(m, 2.6 if k == active else 0.04)
+
+    return ((0.0, -0.1, 1.1), 7.6, 24, -6), update
+
+
+SCENES = {
+    # nombre: (constructor, ancho, alto, cuadros a 24 fps)
+    "hero": (scene_hero, 1280, 800, 192),
+    "ciudadano": (scene_ciudadano, 800, 600, 120),
+    "autoridad": (scene_autoridad, 800, 600, 120),
+    "plan": (scene_plan, 800, 600, 120),
+    "impacto": (scene_impacto, 800, 600, 120),
+    "nino2027": (scene_nino2027, 800, 600, 120),
+    "modelo": (scene_modelo, 800, 600, 96),
+}
+
+
+# ---------------------------------------------------------------- render
+
+
+def setup(width, height, camera, scale):
+    sc = bpy.context.scene
+    try:
+        sc.render.engine = "BLENDER_EEVEE"
+    except TypeError:
+        sc.render.engine = "BLENDER_EEVEE_NEXT"
+    sc.render.resolution_x, sc.render.resolution_y = width, height
+    sc.render.resolution_percentage = scale
+    sc.render.film_transparent = True
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "Standard"
+    ee = sc.eevee
+    for attr, val in (("taa_render_samples", 32), ("use_raytracing", True), ("use_shadows", True), ("shadow_ray_count", 2), ("shadow_step_count", 8)):
+        if hasattr(ee, attr):
+            setattr(ee, attr, val)
+    world = bpy.data.worlds.new("cielo")
+    sc.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs["Color"].default_value = hexc("#cfe2ff")
+    bg.inputs["Strength"].default_value = 0.62
+    for name, energy, color, rot, angle in (("sol", 2.6, "#fff0d8", (math.radians(42), math.radians(-28), 0), 12),
+                                            ("relleno", 0.7, "#bcd6ff", (math.radians(55), math.radians(48), 0), 40)):
+        li = bpy.data.lights.new(name, "SUN")
+        li.energy = energy
+        li.color = hexc(color)[:3]
+        li.angle = math.radians(angle)
+        if name == "relleno":
+            li.use_shadow = False
+        o = link(bpy.data.objects.new(name, li))
+        o.rotation_euler = rot
+    target, ortho, elev, azim = camera
+    cam = bpy.data.cameras.new("camara")
+    cam.type = "ORTHO"
+    cam.ortho_scale = ortho
+    o = link(bpy.data.objects.new("camara", cam))
+    e, a = math.radians(elev), math.radians(azim)
+    d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+    o.location = Vector(target) + d * 30
+    o.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+    sc.camera = o
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    name, out = argv[0], argv[1]
+    opts = dict(zip(argv[2::2], argv[3::2]))
+    builder, w, h, total = SCENES[name]
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    camera, update = builder()
+    setup(w, h, camera, int(opts.get("--escala", 100)))
+    frames = [int(x) for x in opts["--frames"].split(",")] if "--frames" in opts else range(total)
+    for f in frames:
+        update(f / total)
+        bpy.context.scene.render.filepath = f"{out}/{name}_{f:04d}.png"
+        bpy.ops.render.render(write_still=True)
+    print(f"LISTO {name}: {len(list(frames))} cuadros")
+
+
+main()

@@ -1,0 +1,89 @@
+---
+// Guía «cómo usar esta página»: una animación 3D y tres pasos en lenguaje simple.
+// Cada paso lleva a la parte de la página de la que habla (abre el apartado si está cerrado y la resalta).
+import Scene3D from "./Scene3D.astro";
+import { icon } from "../lib/icons";
+
+interface Step {
+  icon: string;
+  title: string;
+  text: string;
+  /** Selector del elemento de la página que explica este paso. */
+  target?: string;
+}
+interface Props {
+  scene: "ciudadano" | "autoridad" | "plan" | "impacto" | "nino2027" | "modelo";
+  alt: string;
+  /** La pregunta que responde la página, en una línea. */
+  question: string;
+  steps: Step[];
+}
+const { scene, alt, question, steps } = Astro.props;
+---
+
+<details class="guide card no-print" data-guide={scene} open>
+  <summary>
+    <span class="g-ico"><Fragment set:html={icon("info", 20)} /></span>
+    <span class="g-title"><strong>¿Cómo usar esta página?</strong> <span class="muted">{question}</span></span>
+    <span class="g-toggle small"><span class="when-open">Ocultar</span><span class="when-closed">Ver</span></span>
+  </summary>
+  <div class="g-grid">
+    <Scene3D name={scene} alt={alt} />
+    <ol>
+      {steps.map((s, i) => (
+        <li>
+          <button type="button" data-target={s.target} disabled={!s.target}>
+            <span class="g-num">{i + 1}</span>
+            <span class="g-text"><strong><Fragment set:html={icon(s.icon, 18)} /> {s.title}</strong><span>{s.text}</span></span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  </div>
+</details>
+
+<script>
+  document.querySelectorAll<HTMLDetailsElement>("details[data-guide]").forEach((guide) => {
+    // Se recuerda en este navegador si la persona prefirió ocultarla
+    const key = `guia-${guide.dataset.guide}`;
+    try { if (localStorage.getItem(key) === "0") guide.open = false; } catch {}
+    guide.addEventListener("toggle", () => { try { localStorage.setItem(key, guide.open ? "1" : "0"); } catch {} });
+
+    guide.querySelectorAll<HTMLButtonElement>("button[data-target]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const el = document.querySelector<HTMLElement>(btn.dataset.target!);
+        if (!el || el.closest("[hidden]")) return;
+        for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+        el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+        el.classList.remove("guide-flash");
+        void el.offsetWidth; // reinicia la animación si se toca dos veces
+        el.classList.add("guide-flash");
+        setTimeout(() => el.classList.remove("guide-flash"), 2600);
+      }),
+    );
+  });
+</script>
+
+<style>
+  .guide { padding: 0; margin-bottom: 16px; overflow: hidden; }
+  summary { display: flex; align-items: center; gap: 12px; padding: 14px 18px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  .g-ico { color: var(--brand); display: grid; }
+  .g-title { flex: 1; min-width: 0; }
+  .g-toggle { color: var(--brand); font-weight: 700; }
+  .guide[open] .when-closed, .guide:not([open]) .when-open { display: none; }
+  .g-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 18px; padding: 0 18px 18px; align-items: center; }
+  .g-grid :global(.scene3d) { max-width: 520px; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li button { width: 100%; display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); cursor: pointer; transition: border-color 0.2s, transform 0.2s var(--ease), background 0.2s; }
+  li button:hover:not(:disabled), li button:focus-visible { border-color: var(--brand); background: var(--brand-soft); transform: translateX(3px); }
+  li button:disabled { cursor: default; }
+  .g-num { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font-weight: 800; }
+  .g-text { display: flex; flex-direction: column; gap: 2px; }
+  .g-text strong { display: inline-flex; align-items: center; gap: 6px; font-size: 1.05rem; }
+  .g-text > span { color: var(--text-2); font-size: 0.92rem; line-height: 1.45; }
+  :global(.guide-flash) { animation: guide-flash 1.2s ease-out 2; border-radius: var(--radius); }
+  @keyframes -global-guide-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 80%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
+  @media (max-width: 860px) { .g-grid { grid-template-columns: 1fr; } .g-grid :global(.scene3d) { max-width: none; } }
+  @media (prefers-reduced-motion: reduce) { li button { transition: none; } :global(.guide-flash) { animation: none; outline: 3px solid var(--brand); } }
+</style>

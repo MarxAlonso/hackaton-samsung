@@ -3,77 +3,103 @@ import "../styles/global.css";
 import { icon } from "../lib/icons";
 import app from "../../public/data/app.json";
 
-// Guion de la demo. Cada paso carga una página real del sitio en el marco de la derecha;
-// "foco" es el elemento que se muestra al cargar (el marco es del mismo sitio, así que se puede desplazar).
-const nDistritos = app.escenarios["2023"].distritos.length;
-const pasos = [
+// Guion de la exposición (5 minutos: problema → cómo funciona → impacto) y pasos de respaldo para preguntas.
+// Cada paso carga una página real del sitio en el marco de la derecha; "foco" es el elemento que se muestra
+// al cargar (el marco es del mismo sitio, así que se puede desplazar). "seg" es el tiempo previsto.
+const actual: any = app.escenarios.actual;
+const r23: any = app.escenarios["2023"];
+const nDistritos = r23.distritos.length;
+const conReal = r23.distritos.filter((p: any) => p.real);
+const aciertos = conReal.filter((p: any) => (p.riesgos.dengue.prob >= 0.5) === p.real.brote).length;
+const millones = (app.distritos.reduce((a: number, d: any) => a + d.population, 0) / 1e6).toFixed(1).replace(".", ",");
+const olmos = actual.distritos.find((p: any) => p.district_id === "lam-olmos").riesgos.dengue;
+const nivelTxt: Record<string, string> = { alto: "alto", medio: "medio", bajo: "bajo" };
+const mar = `${actual.nino12 > 0 ? "+" : ""}${actual.nino12.toFixed(1).replace(".", ",")} °C`;
+
+const principales = [
   {
-    icon: "home", min: "0:20", titulo: "El problema",
-    url: "/",
-    decir: "El Niño costero calienta el mar frente a Piura y Tumbes, llueve más, se forman criaderos del zancudo y sube el dengue. Hoy las DIRESA reaccionan cuando los casos ya subieron.",
-    mirar: ["La temperatura del mar sobre lo normal (NOAA, dato real).", "Cuántos distritos están en riesgo alto y medio hoy.", "Dos entradas: ciudadano y autoridad de salud."],
+    parte: "Problema", seg: 45, titulo: "Reaccionamos cuando ya es tarde",
+    url: "/", foco: ".hero-art-wrap",
+    decir: `El mar frente a Piura y Tumbes está ${mar} sobre lo normal. Mar caliente significa más lluvia, agua empozada, zancudos y dengue. Hoy muchas veces se actúa cuando los hospitales ya están llenos. Elegimos ese problema: avisar antes, en ${app.distritos.length} distritos donde viven ${millones} millones de personas.`,
+    mirar: ["Señala la animación de izquierda a derecha: los 5 pasos se iluminan solos.", "La temperatura del mar es un dato real de NOAA."],
   },
   {
-    icon: "user", min: "0:30", titulo: "Un ciudadano ve su distrito",
-    url: "/ciudadano/?d=piu-castilla", foco: "#light",
-    decir: "Un vecino de Castilla ve un semáforo, sus riesgos principales y qué hacer en casa, sin tecnicismos. Puede descargar un informe, instalar la app y recibir alertas.",
-    mirar: ["El semáforo y el lenguaje sencillo.", "Las acciones concretas para la casa.", "Las lluvias fuertes se avisan aparte, con su propio nivel."],
+    parte: "Solución", seg: 40, titulo: "Para la familia: un semáforo",
+    url: "/ciudadano/?d=lam-olmos", foco: "#light",
+    decir: `Nuestra solución es Alerta Salud Niño, una web que también se instala en el celular. Una familia de Olmos elige su distrito y ve un semáforo, hoy en riesgo ${nivelTxt[olmos.nivel]}, con lo que debe hacer en casa, en palabras sencillas y también en voz alta.`,
+    mirar: ["El semáforo.", "El botón «Escuchar este aviso».", "Las acciones para la casa y las señales de alarma."],
   },
   {
-    icon: "hospital", min: "0:40", titulo: "Una autoridad prioriza hoy",
+    parte: "Solución", seg: 65, titulo: "Para la autoridad: dónde, cuánto y qué hacer",
     url: "/autoridad/?escenario=actual&d=lam-olmos", foco: "#headline",
-    decir: "La DIRESA ve qué distritos vigilar primero. Hoy no hay casos oficiales recientes por distrito (el último dato es de fines de 2025), así que el sistema lo dice con claridad y estima solo con clima, y lo contrasta con las cifras oficiales de 2026.",
-    mirar: ["Cada apartado se abre con un toque, y el botón ? explica cualquier término.", "La tarjeta con lo que reporta el CDC este año (Piura y Lambayeque con unas 11 y 10 veces los casos de 2025) y los casos 2026 de cada distrito.", "El aviso amarillo: estimación solo con clima, para priorizar y no como cifra exacta.", "Los establecimientos que más casos notifican en el distrito (solo Piura)."],
+    decir: "La autoridad de salud recibe tres respuestas: si habrá brote, cuántos casos podrían aparecer y qué hacer primero. Combinamos lluvia, temperatura y mar con casos reales del CDC-MINSA. Y somos claros: hoy no hay casos oficiales recientes por distrito, así que estimamos con clima y marcamos la confianza. Sirve para decidir a quién vigilar primero.",
+    mirar: ["Las tres tarjetas grandes.", "La confianza del modelo y el aviso amarillo.", "El mapa y la lista de prioridad, más arriba."],
   },
   {
-    icon: "calendar", min: "0:40", titulo: "¿Habría avisado en 2023?",
-    url: "/autoridad/?escenario=2023&d=lam-chiclayo", foco: "#replay",
-    decir: "Volvemos a abril de 2023 con un modelo entrenado solo hasta 2021: nunca vio esa epidemia. Los casos que se comparan son reales, del CDC-MINSA.",
-    mirar: [`El acierto de la alerta entre los ${nDistritos} distritos.`, "\"Lo que realmente pasó\" frente a lo que anticipó el modelo.", "En el gráfico, el rango pronosticado y los casos reales a la derecha de la línea."],
+    parte: "Solución", seg: 50, titulo: "Actuar: dónde poner las brigadas",
+    url: "/plan/?escenario=2023&b=20", foco: "#strategies",
+    decir: "Saber el riesgo no basta. Con 20 brigadas, el sistema reparte cada una donde evita más casos y lo compara con repartir parejo. Aquí lo mostramos con el verano de 2023. La efectividad y los costos son supuestos editables que cada DIRESA debe validar.",
+    mirar: ["Las barras: plan óptimo contra repartir parejo.", "Los casos evitados y su rango."],
   },
   {
-    icon: "rain", min: "0:30", titulo: "¿Y si llueve como en 2023?",
-    url: "/autoridad/?escenario=actual&d=piu-castilla", foco: "#rain",
-    decir: "El modelo corre dentro del navegador. Se abre el apartado del simulador, se mueve la lluvia o la temperatura y el riesgo se recalcula al instante, sin enviar nada a un servidor.",
-    mirar: ["Mueve el control de lluvias y mira cambiar la probabilidad.", "Funciona sin internet una vez cargado.", "La IA de esta página solo responde sobre El Niño costero, el dengue y los datos del sitio."],
+    parte: "Impacto", seg: 45, titulo: "¿Habría avisado en 2023?",
+    url: "/autoridad/?escenario=2023&d=lam-chiclayo", foco: "#kpis",
+    decir: `Lo probamos con el pasado. Un modelo entrenado solo hasta 2021, que nunca vio la epidemia de 2023, acertó si habría brote en ${aciertos} de ${conReal.length} distritos, comparado con los casos reales. Ese resultado se logra cuando hay casos recientes al día.`,
+    mirar: ["La tarjeta «Acierto de la alerta».", "«Lo que realmente pasó» en el distrito."],
   },
   {
-    icon: "target", min: "0:40", titulo: "Dónde poner las brigadas",
-    url: "/plan/?escenario=2023&b=20", foco: "#econ-acc",
-    decir: "Con 20 brigadas, ¿a quién enviarlas? Un optimizador compara el reparto óptimo con repartir parejo y muestra cuántos casos se evitan, con rango de incertidumbre. Los costos son supuestos de ejemplo que cada DIRESA puede editar.",
-    mirar: ["Los casos evitados frente a repartir parejo.", "La calculadora de impacto económico: ahorro neto, retorno por sol y la efectividad mínima para que el plan se pague.", "La tabla de sensibilidad: qué pasa si los supuestos cambian.", "El botón para justificar el plan con IA."],
-  },
-  {
-    icon: "droplet", min: "0:40", titulo: "Alimentos y suministros",
-    url: "/impacto/", foco: "#tabla",
-    decir: "Con el pronóstico de lluvias, la población y el acceso a agua de cada distrito, el sitio estima cuántas personas dependen de agua que se puede contaminar y cuántas pruebas rápidas y camas harían falta. Los cultivos en riesgo vienen de fuentes citadas, cada una con su enlace.",
-    mirar: ["Cuántos distritos tienen lluvia intensa o extrema pronosticada.", "El filtro por departamento: el total se recalcula.", "Arroz, mango y banano: cada dato con su fuente, y la marca de qué es oficial y qué es estimación de terceros.", "Lo que no sabemos: no hay datos de cultivos por distrito y no se incluye pesca."],
-  },
-  {
-    icon: "wave", min: "0:40", titulo: "Qué viene en 2027",
-    url: "/nino-2027/", foco: "main",
-    decir: "Los pronósticos de NOAA, descargados por script: la probabilidad de El Niño muy fuerte en cada temporada y cómo evolucionaría el mar frente a Perú según su modelo. El ENFEN es quien declara El Niño costero; aquí se muestran los dos.",
-    mirar: ["Las barras: qué tan fuerte sería El Niño en cada temporada y cuándo volvería a neutral.", "El mar frente a Perú: lo observado en naranja, el pronóstico en azul con su banda de incertidumbre.", "El calendario de preparación: ahora, verano y otoño de 2027.", "Lo que el pronóstico no dice."],
-  },
-  {
-    icon: "shield", min: "0:40", titulo: "Lo que el modelo sí y no sabe",
-    url: "/modelo/", foco: "main",
-    decir: "Mostramos las métricas completas, también las malas. Con casos recientes el modelo detecta bien los brotes; solo con clima ordena los distritos pero calcula mal cuántos casos habrá. Lo que más lo mejoraría son los casos de 2026.",
-    mirar: ["Tabla año por año contra \"sin información\".", "La deriva de datos y la decisión de reentrenar.", "Las fuentes, con fecha de cada dato."],
-  },
-  {
-    icon: "bell", min: "0:30", titulo: "Alertas en el celular",
-    url: "/ciudadano/?d=piu-castilla", foco: "#alerts-card",
-    decir: "La app se instala en el celular, funciona sin conexión y avisa cuando sube el riesgo del distrito. Solo se guarda el distrito y la dirección técnica del navegador: ningún dato personal.",
-    mirar: ["\"Activar alertas\" y \"Ver cómo se verá\".", "Cada lunes el sistema reentrena y avisa solo si el riesgo es alto, sube o baja."],
-  },
-  {
-    icon: "layers", min: "0:20", titulo: "Cómo se construyó",
-    url: "/construccion/", foco: "main",
-    decir: "Todo es abierto y se actualiza solo cada semana. Aquí está el proceso, las herramientas, lo que salió mal y lo que medimos.",
-    mirar: ["Estado de los datos y del modelo.", "Pruebas automáticas y tiempos de carga medidos."],
+    parte: "Impacto", seg: 45, titulo: "Resultado esperado y cierre",
+    url: "/", foco: "#impact-title",
+    decir: "El resultado que buscamos: hasta 4 semanas para fumigar, abastecer pruebas y camas, y que las familias tapen su agua antes del brote. El siguiente paso es conectar los casos del año en curso para recuperar esa precisión hoy. Es gratis, abierto y sin datos personales. Alerta Salud Niño: anticipa el dengue antes de que llegue. Gracias.",
+    mirar: ["Las tres cifras del replay de 2023.", "Cierra mirando al jurado, no a la pantalla."],
   },
 ];
+
+const respaldo = [
+  {
+    parte: "Preguntas", titulo: "¿Y si llueve como en 2023?",
+    url: "/autoridad/?escenario=actual&d=piu-castilla", foco: "#rain",
+    decir: "El modelo corre dentro del navegador. Se mueve la lluvia o la temperatura y el riesgo se recalcula al instante, sin enviar nada a un servidor.",
+    mirar: ["Mueve el control de lluvias y mira cambiar la probabilidad."],
+  },
+  {
+    parte: "Preguntas", titulo: "Alimentos y suministros",
+    url: "/impacto/", foco: "#tabla",
+    decir: "Con el pronóstico de lluvias, la población y el acceso a agua, el sitio estima cuántas personas dependen de agua que se puede contaminar y cuántas pruebas y camas harían falta. Los cultivos en riesgo vienen de fuentes citadas.",
+    mirar: ["El filtro por departamento.", "Cada dato de cultivos con su fuente."],
+  },
+  {
+    parte: "Preguntas", titulo: "Qué viene en 2027",
+    url: "/nino-2027/", foco: "#p-fuerte",
+    decir: "Son los pronósticos de NOAA descargados por script. El ENFEN es quien declara El Niño costero; aquí se muestran los dos.",
+    mirar: ["Las probabilidades por temporada.", "Lo que el pronóstico no dice."],
+  },
+  {
+    parte: "Preguntas", titulo: "Lo que el modelo sí y no sabe",
+    url: "/modelo/", foco: "main",
+    decir: "Mostramos las métricas completas, también las malas. Con casos recientes detecta bien los brotes; solo con clima ordena los distritos pero calcula mal cuántos casos habrá.",
+    mirar: ["Con casos recientes frente a solo clima.", `Replay con los ${nDistritos} distritos y datos reales.`],
+  },
+  {
+    parte: "Preguntas", titulo: "Alertas en el celular",
+    url: "/ciudadano/?d=piu-castilla", foco: "#alerts-card",
+    decir: "La app se instala, funciona sin conexión y avisa cuando sube el riesgo. Solo se guarda el distrito y la dirección técnica del navegador: ningún dato personal.",
+    mirar: ["«Activar alertas» y «Ver cómo se verá»."],
+  },
+  {
+    parte: "Preguntas", titulo: "Cómo se construyó",
+    url: "/construccion/", foco: "main",
+    decir: "Todo es abierto. Aquí está el proceso, las herramientas, lo que salió mal y lo que medimos.",
+    mirar: ["Estado de los datos y del modelo.", "Pruebas automáticas."],
+  },
+];
+const pasos = [...principales, ...respaldo];
+const total = principales.reduce((a, p) => a + p.seg, 0);
+const mmss = (v: number) => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`;
+
+// Lo que se revisa antes del evento
+const paginas = [...new Set(pasos.map((p) => p.url.split("?")[0]))];
+const archivos = ["/data/app.json", "/data/series.json", "/models/prod_clima_dengue_outbreak.onnx", ...["hero", "ciudadano", "autoridad", "plan", "impacto", "nino2027", "modelo"].flatMap((n) => [`/media/${n}.webm`, `/media/${n}.webp`])];
 ---
 
 <!doctype html>
@@ -100,7 +126,7 @@ const pasos = [
             <span>Demo guiada</span>
           </a>
           <div class="g-tools">
-            <button type="button" id="play" class="icon-btn" title="Avanzar solo cada 25 segundos" aria-pressed="false"><Fragment set:html={icon("refresh", 18)} /><span class="sr">Reproducción automática</span></button>
+            <button type="button" id="play" class="icon-btn" title="Avanzar solo según el cronómetro" aria-pressed="false"><Fragment set:html={icon("arrowRight", 18)} /><span class="sr">Avance automático</span></button>
             <button type="button" id="theme" class="icon-btn" title="Modo claro / oscuro" aria-label="Cambiar entre modo claro y oscuro">
               <span class="ico-sun"><Fragment set:html={icon("sun", 18)} /></span>
               <span class="ico-moon"><Fragment set:html={icon("moon", 18)} /></span>
@@ -108,8 +134,17 @@ const pasos = [
           </div>
         </header>
 
+        <div class="clock" id="clock">
+          <div>
+            <strong id="elapsed">0:00</strong><span class="muted small"> de {mmss(total <= 300 ? 300 : total)}</span>
+            <span id="pace" class="small">Pulsa «Iniciar» al empezar a hablar</span>
+          </div>
+          <button type="button" class="btn primary" id="timer">Iniciar</button>
+          <button type="button" class="icon-btn" id="reset" title="Reiniciar el cronómetro" aria-label="Reiniciar el cronómetro"><Fragment set:html={icon("refresh", 18)} /></button>
+        </div>
+
         <div class="progress" role="tablist" aria-label="Pasos">
-          {pasos.map((p, i) => <button type="button" role="tab" class="dot" data-i={i} aria-label={`Paso ${i + 1}: ${p.titulo}`} title={p.titulo}></button>)}
+          {pasos.map((p, i) => <button type="button" role="tab" class:list={["dot", { extra: i >= principales.length }]} data-i={i} style={`flex:${i < principales.length ? (p as any).seg : 18}`} aria-label={`Paso ${i + 1}: ${p.titulo}`} title={`${p.parte}: ${p.titulo}`}></button>)}
         </div>
 
         <div class="g-body" aria-live="polite">
@@ -129,7 +164,8 @@ const pasos = [
           <button type="button" class="btn" id="prev"><Fragment set:html={icon("arrowRight", 16)} /> Anterior</button>
           <button type="button" class="btn primary" id="next">Siguiente <Fragment set:html={icon("arrowRight", 16)} /></button>
         </footer>
-        <p class="g-help small muted">Atajos: flechas ← → para cambiar de paso. Total aproximado: 6 a 7 minutos. <a id="open-tab" href="/" target="_blank" rel="noopener">Abrir esta vista en una pestaña</a>.</p>
+        <p class="g-help small muted">Atajos: ← → cambian de paso, T inicia o pausa el cronómetro. Exposición: {mmss(total)}; los puntos grises son respaldo para preguntas. <a id="open-tab" href="/" target="_blank" rel="noopener">Abrir esta vista en una pestaña</a>.</p>
+        <p class="g-check"><button type="button" class="btn" id="check"><Fragment set:html={icon("checkCircle", 16)} /> Comprobar antes del evento</button></p>
       </aside>
 
       <section class="stage" aria-label="Sitio en vivo">
@@ -138,11 +174,21 @@ const pasos = [
       </section>
     </div>
 
-    <script define:vars={{ pasos }}>
+    <dialog id="check-dialog" aria-labelledby="check-title">
+      <form method="dialog">
+        <h2 id="check-title">Comprobación antes del evento</h2>
+        <p id="check-sum" class="small" aria-live="polite"></p>
+        <ul id="check-list"></ul>
+        <p class="small muted">Hazlo en la misma computadora y navegador que usarás. El mapa de fondo y las explicaciones con IA necesitan internet; lleva también tus datos del celular como respaldo.</p>
+        <button class="btn primary" value="ok">Cerrar</button>
+      </form>
+    </dialog>
+
+    <script define:vars={{ pasos, nMain: principales.length, total, paginas, archivos }}>
       const $ = (s) => document.querySelector(s);
       const frame = $("#frame");
       const dots = [...document.querySelectorAll(".dot")];
-      let i = 0, timer = null, focusToken = 0;
+      let i = 0, focusToken = 0, ready = false;
 
       function focusInFrame(sel, token) {
         // El sitio pinta sus paneles después de cargar los datos: se espera a que el elemento exista.
@@ -168,8 +214,8 @@ const pasos = [
       function show(n, push = true) {
         i = Math.max(0, Math.min(pasos.length - 1, n));
         const p = pasos[i];
-        $("#counter").textContent = `Paso ${i + 1} de ${pasos.length}`;
-        $("#mins").textContent = `≈ ${p.min}`;
+        $("#counter").textContent = i < nMain ? `${p.parte} · paso ${i + 1} de ${nMain}` : `Respaldo para preguntas ${i - nMain + 1} de ${pasos.length - nMain}`;
+        $("#mins").textContent = i < nMain ? `${mmss(p.seg)} · termina en ${mmss(limit(i))}` : "fuera del tiempo";
         $("#titulo").textContent = p.titulo;
         $("#decir").textContent = p.decir;
         $("#mirar").innerHTML = p.mirar.map((m) => `<li>${m.replace(/</g, "&lt;")}</li>`).join("");
@@ -187,23 +233,74 @@ const pasos = [
         } else if (p.foco) focusInFrame(p.foco, token);
         if (push) history.replaceState(null, "", `#${i + 1}`);
         $(".g-body").scrollTop = 0;
+        if (ready) paint();
       }
 
       $("#prev").onclick = () => show(i - 1);
       $("#next").onclick = () => show(i === pasos.length - 1 ? 0 : i + 1);
+
+      // ---------- cronómetro
+      let elapsed = 0, since = null, auto = false;
+      const mmss = (v) => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, "0")}`;
+      const limit = (n) => pasos.slice(0, n + 1).reduce((a, p) => a + (p.seg || 0), 0);
+      const now = () => elapsed + (since === null ? 0 : (performance.now() - since) / 1000);
+      function paint() {
+        const t = now();
+        $("#elapsed").textContent = mmss(t);
+        const late = i < nMain && t > limit(i);
+        $("#clock").dataset.state = t > 300 ? "over" : late ? "late" : "ok";
+        $("#pace").textContent = t > 300 ? "Se pasó el tiempo: cierra ya" : since === null ? (t ? "En pausa" : "Pulsa «Iniciar» al empezar a hablar")
+          : i >= nMain ? "Preguntas" : late ? "Pasa al siguiente paso" : `Quedan ${mmss(limit(i) - t)} para este paso`;
+        $("#timer").textContent = since === null ? (t ? "Seguir" : "Iniciar") : "Pausar";
+      }
+      function toggleTimer() {
+        if (since === null) since = performance.now();
+        else { elapsed = now(); since = null; }
+        paint();
+      }
+      $("#timer").onclick = toggleTimer;
+      $("#reset").onclick = () => { elapsed = 0; since = null; show(0); paint(); };
+      setInterval(() => {
+        if (since === null) return;
+        if (auto && i < nMain - 1 && now() >= limit(i)) show(i + 1);
+        paint();
+      }, 250);
+
+      // ---------- comprobación antes del evento
+      $("#check").onclick = async () => {
+        const list = $("#check-list"), sum = $("#check-sum");
+        list.innerHTML = "";
+        $("#check-dialog").showModal();
+        sum.textContent = "Comprobando…";
+        let fails = 0;
+        const row = (ok, text) => { if (!ok) fails++; const li = document.createElement("li"); li.className = ok ? "ok" : "bad"; li.textContent = `${ok ? "✓" : "✗"} ${text}`; list.append(li); };
+        row(navigator.onLine, navigator.onLine ? "Hay conexión a internet" : "Sin internet: no se verá el mapa de fondo ni la IA");
+        for (const u of [...paginas, ...archivos]) {
+          try {
+            const r = await fetch(u, { cache: "no-store" });
+            await r.arrayBuffer();
+            row(r.ok, u);
+          } catch { row(false, u); }
+        }
+        const video = document.createElement("video");
+        row(Boolean(video.canPlayType('video/webm; codecs="vp9"') || video.canPlayType('video/mp4; codecs="avc1.42E01E"')), "Este navegador reproduce las animaciones");
+        const offline = "serviceWorker" in navigator && Boolean(await navigator.serviceWorker.getRegistration());
+        row(offline, offline ? "Copia sin conexión activada" : "Sin copia para usar sin internet (abre la portada una vez y repite)");
+        sum.textContent = fails ? `${fails} punto(s) por revisar.` : "Todo abre correctamente.";
+      };
       dots.forEach((d) => (d.onclick = () => show(Number(d.dataset.i))));
       addEventListener("keydown", (e) => {
         if (e.target instanceof HTMLElement && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
         if (e.key === "ArrowRight") show(i + 1);
         if (e.key === "ArrowLeft") show(i - 1);
+        if (e.key === "t" || e.key === "T") toggleTimer();
       });
 
       $("#play").onclick = () => {
-        const on = !timer;
-        $("#play").setAttribute("aria-pressed", String(on));
-        $("#play").classList.toggle("on", on);
-        if (on) timer = setInterval(() => (i < pasos.length - 1 ? show(i + 1) : (clearInterval(timer), (timer = null), $("#play").classList.remove("on"), $("#play").setAttribute("aria-pressed", "false"))), 25000);
-        else { clearInterval(timer); timer = null; }
+        auto = !auto;
+        $("#play").setAttribute("aria-pressed", String(auto));
+        $("#play").classList.toggle("on", auto);
+        if (auto && since === null) toggleTimer();
       };
 
       $("#theme").onclick = () => {
@@ -215,6 +312,7 @@ const pasos = [
         try { frame.contentDocument.documentElement.dataset.theme = next; } catch {}
       };
 
+      ready = true;
       const start = Number((location.hash || "#1").slice(1)) - 1;
       show(Number.isFinite(start) ? start : 0, false);
     </script>
@@ -245,7 +343,21 @@ const pasos = [
   .demo .g-nav .btn { flex: 1; justify-content: center; }
   .demo #prev svg { transform: rotate(180deg); }
   .demo .g-nav .btn:disabled { opacity: 0.45; cursor: default; }
-  .demo .g-help { padding: 0 16px 14px; margin: 0; }
+  .demo .g-help { padding: 0 16px 10px; margin: 0; }
+  .demo .g-check { padding: 0 16px 14px; margin: 0; }
+  .demo .g-check .btn { width: 100%; justify-content: center; }
+  .demo .clock { display: flex; align-items: center; gap: 8px; margin: 12px 16px 0; padding: 10px 12px; border-radius: 12px; background: var(--good-soft); border: 2px solid var(--good); }
+  .demo .clock > div { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 4px; }
+  .demo .clock strong { font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .demo .clock #pace { flex-basis: 100%; font-weight: 600; }
+  .demo .clock[data-state="late"] { background: var(--warning-soft); border-color: var(--warning); }
+  .demo .clock[data-state="over"] { background: var(--critical-soft); border-color: var(--critical); }
+  .demo .dot.extra { height: 4px; align-self: center; opacity: 0.6; }
+  #check-dialog { width: min(520px, 92vw); max-height: 86vh; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); padding: 20px; }
+  #check-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  #check-list { list-style: none; padding: 0; margin: 0 0 12px; font-size: 0.85rem; max-height: 46vh; overflow: auto; }
+  #check-list .ok { color: var(--good-ink); }
+  #check-list .bad { color: var(--critical-ink); font-weight: 700; }
   .demo .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
   .demo .stage-bar { padding: 6px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); font-family: ui-monospace, monospace; }
   .demo iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }

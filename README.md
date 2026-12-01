@@ -36,7 +36,7 @@ Combina lluvia, temperatura y el calentamiento del mar con casos reales de vigil
 | **Plan de acción** (gestión) | Con N brigadas disponibles, ¿en qué distritos evitan más casos? Compara el reparto óptimo con repartir parejo o por probabilidad, con rango de incertidumbre y supuestos editables (efectividad, capacidad, costos). |
 | **Ciudadano** | Semáforo de su distrito (enfermedades y lluvias extremas), sus riesgos principales, acciones simples, señales de alarma, asistente de prevención con IA e informe PDF. Puede **instalar la app en el celular**, usarla **sin internet** y **activar alertas** de su distrito. |
 
-> **Pruébalo en 4 minutos:** abre la [demo guiada](https://alerta-salud-nino.marxchip99.workers.dev/demo/). Se abre en una ventana aparte con el guion a la izquierda y el sitio real a la derecha. Tiene 9 pasos, atajos con las flechas y reproducción automática.
+> **Exposición en 5 minutos:** abre la [demo guiada](https://alerta-salud-nino.marxchip99.workers.dev/demo/). El guion (problema, solución e impacto, 4:50) va a la izquierda y el sitio real a la derecha, con cronómetro, avance automático, pasos de respaldo para preguntas y el botón «Comprobar antes del evento». Las animaciones 3D se generan con `bash web/blender/render.sh` (Blender y ffmpeg).
 
 ## Capturas
 

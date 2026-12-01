@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PageGuide from "../components/PageGuide.astro";
 import { icon } from "../lib/icons";
 import Acc from "../components/Acc.astro";
 import Help from "../components/Help.astro";
@@ -29,6 +30,15 @@ import Help from "../components/Help.astro";
       </label>
     </div>
   </section>
+
+  <PageGuide scene="plan"
+    question="Responde: ¿a qué distritos envío las brigadas para evitar más casos?"
+    alt="Animación: un vehículo de brigada recorre los distritos y los pasa de rojo a verde"
+    steps={[
+    { icon: "users", title: "Di cuántas brigadas tienes", text: "Mueve los controles: el plan se recalcula al instante.", target: ".controls" },
+    { icon: "shield", title: "Mira cuánto evitas", text: "Compara el plan recomendado con repartir parejo.", target: "#strategies" },
+    { icon: "map", title: "Envíalas en orden", text: "La tabla dice cuántas brigadas van a cada distrito.", target: "#plan-table" },
+  ]} />
 
   <p id="replay" class="notice" hidden></p>
 
@@ -369,7 +379,7 @@ import Help from "../components/Help.astro";
   .narrative :global(p) { margin-bottom: 10px; }
   .actions-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   #plan-ai-box { margin-top: 12px; }
-  .table-wrap { overflow-x: auto; }
+  :global(.table-wrap) { overflow-x: auto; }
   .plan-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .plan-table :global(th), .plan-table :global(td) { text-align: left; padding: 10px 8px; border-top: 1px solid var(--border); vertical-align: middle; }
   .plan-table :global(th) { color: var(--text-2); font-weight: 600; font-size: 0.78rem; white-space: nowrap; }

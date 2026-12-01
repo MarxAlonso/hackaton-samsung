@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PageGuide from "../components/PageGuide.astro";
 import { icon } from "../lib/icons";
 import Acc from "../components/Acc.astro";
 import Help from "../components/Help.astro";
@@ -108,6 +109,15 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
 <Layout title="Cómo funciona" active="modelo" description="Datos reales, modelo, métricas honestas y límites de Alerta Salud Niño.">
   <h1>Cómo funciona el modelo <Help k="panel_modelo" /></h1>
   <p class="muted lead">Ficha técnica resumida. Los casos son <strong>reales</strong> (CDC-MINSA, datos abiertos). El modelo se entrenó con {A.periodo_entrenamiento} y se evaluó con {A.periodo_prueba}: un periodo que no vio y que incluye las epidemias de 2023 y 2024.</p>
+
+  <PageGuide scene="modelo"
+    question="Responde: ¿de dónde salen las alertas y cuánto se puede confiar en ellas?"
+    alt="Animación: la lluvia, el mar y los casos entran al modelo y salen como un semáforo de riesgo"
+    steps={[
+    { icon: "database", title: "Entran datos reales", text: "Casos del CDC-MINSA, lluvia, temperatura y mar.", target: "#m-datos" },
+    { icon: "cpu", title: "El modelo calcula", text: "Probabilidad de brote y rango de casos, con su acierto.", target: ".two" },
+    { icon: "info", title: "Dice lo que no sabe", text: "Los límites, sin adornos.", target: "#m-limites" },
+  ]} />
 
   <section class="notice small">
     <strong>Lo que dicen los datos reales, sin adornos.</strong> Cuando hay casos recientes el modelo funciona bien (AUC {A.modelo.auc}). Pero los casos oficiales llegan con meses de retraso:
@@ -406,7 +416,7 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
     <p class="small muted">Rojo: 2017 (Niño costero) y 2023 (ciclón Yaku). No es un modelo entrenado con inundaciones reales (no hay inventario público por distrito): es un índice de umbrales, el enfoque habitual de las alertas por lluvia.</p>
   </Acc>
 
-  <Acc title="De dónde salen los datos" icon="database" summary={SUM.datos}>
+  <Acc id="m-datos" title="De dónde salen los datos" icon="database" summary={SUM.datos}>
     <p class="small muted">Todo es abierto y se descarga solo, sin intervención manual. Licencia: {datos.licencia}. Fuente: {datos.cita}</p>
     <div class="table-wrap">
     <table>
@@ -435,7 +445,7 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
     </ul>
   </Acc>
 
-  <Acc title="Límites y uso responsable" icon="info" summary={SUM.limites}>
+  <Acc id="m-limites" title="Límites y uso responsable" icon="info" summary={SUM.limites}>
     <ul class="small">
       <li>Es un sistema de <strong>apoyo a la decisión</strong>: no reemplaza la vigilancia epidemiológica ni los comunicados del MINSA y el ENFEN.</li>
       <li><strong>Hoy no hay casos oficiales recientes</strong> (último: {fecha(datos.ultimo_caso_oficial)}). La predicción de hoy usa solo clima y no calcula bien cuántos casos habrá: sirve para priorizar la vigilancia.</li>

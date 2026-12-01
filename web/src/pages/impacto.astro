@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PageGuide from "../components/PageGuide.astro";
 import Acc from "../components/Acc.astro";
 import Help from "../components/Help.astro";
 import { icon } from "../lib/icons";
@@ -45,6 +46,15 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
       <p class="muted">Qué puede afectar El Niño en los 47 distritos mapeados: agua, suministros de salud y los alimentos y cultivos de la costa norte.</p>
     </div>
   </section>
+
+  <PageGuide scene="impacto"
+    question="Responde: ¿qué agua, suministros y cultivos hay que asegurar?"
+    alt="Animación: bidón de agua, botiquín, cama, sacos de arroz y frutas bajo la lluvia"
+    steps={[
+    { icon: "rain", title: "Mira el resumen", text: "Lluvia, agua, casos y suministros en cuatro tarjetas.", target: ".kpis" },
+    { icon: "hospital", title: "Busca tu distrito", text: "Filtra la tabla y mira pruebas, camas y brigadas.", target: "#tabla" },
+    { icon: "droplet", title: "Revisa los cultivos", text: "Arroz, mango y banano en riesgo, cada dato con su fuente.", target: ".prod-head" },
+  ]} />
 
   <section class="kpis">
     <div class="card kpi"><span class="ico-box brand"><Fragment set:html={icon("rain", 22)} /></span><div><span class="eyebrow">Con lluvia intensa o extrema<Help k="lluvias_extremas" label="lluvia" /></span><strong>{conLluvia.length} de {filas.length}</strong><span class="small muted">distritos, según el pronóstico de 16 días</span></div></div>

@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PageGuide from "../components/PageGuide.astro";
 import app from "../../public/data/app.json";
 import { icon } from "../lib/icons";
 import { accSummary } from "../lib/ui";
@@ -25,6 +26,15 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
     </div>
     <p id="locate-msg" class="small muted" aria-live="polite"></p>
   </section>
+
+  <PageGuide scene="ciudadano"
+    question="Responde: ¿qué riesgo hay donde vivo y qué hago en casa?"
+    alt="Animación: el semáforo está en rojo y una persona tapa su balde de agua"
+    steps={[
+    { icon: "pin", title: "Elige tu distrito", text: "O toca «Usar mi ubicación».", target: ".picker" },
+    { icon: "alertTriangle", title: "Mira el semáforo", text: "Rojo: actúa hoy. Amarillo: prepárate. Verde: sigue cuidándote.", target: "#light" },
+    { icon: "checkCircle", title: "Cuida tu casa", text: "Haz la lista de acciones y conoce las señales de alarma.", target: "#risks" },
+  ]} />
 
   <section id="result" hidden aria-live="polite">
     <div id="light" class="light card"></div>
@@ -209,6 +219,8 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
     renderReport(id);
     prepareSpeech(d.district, h, lvl, main, fl, p, info);
     result.hidden = false;
+    // Con el distrito ya elegido, primero va el semáforo; la guía pasa debajo
+    document.querySelector("#flood-card")!.after(document.querySelector(".guide")!);
     document.querySelector<HTMLElement>("#answer")!.hidden = true;
     document.querySelector<HTMLAnchorElement>("#pdf")!.href = `/reporte?d=${id}&para=ciudadano`;
     history.replaceState(null, "", `?d=${id}`);

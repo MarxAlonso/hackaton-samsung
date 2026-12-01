@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import PageGuide from "../components/PageGuide.astro";
 import { icon } from "../lib/icons";
 import { accSummary } from "../lib/ui";
 import Help from "../components/Help.astro";
@@ -31,6 +32,15 @@ import Help from "../components/Help.astro";
     </div>
   </section>
 
+  <PageGuide scene="autoridad"
+    question="Responde: ¿en qué distrito actúo primero y qué hago?"
+    alt="Animación: una lupa recorre el mapa y encuentra el distrito en rojo"
+    steps={[
+    { icon: "map", title: "Mira dónde", text: "En el mapa y en la lista, rojo es lo más urgente.", target: ".map-card" },
+    { icon: "hospital", title: "Elige un distrito", text: "Verás qué tan grave es y cuántos casos podrían aparecer.", target: "#detail" },
+    { icon: "shield", title: "Actúa", text: "Sigue las acciones recomendadas y descarga el informe.", target: "#actions-block" },
+  ]} />
+
   <p id="replay" class="notice" hidden></p>
 
   <section class="kpis" id="kpis" aria-live="polite"></section>
@@ -60,7 +70,7 @@ import Help from "../components/Help.astro";
   </section>
 
   <details class="acc analysis" id="analysis-acc">
-    <Fragment set:html={accSummary({ title: 'Análisis de <span id="an-name">—</span>', summary: "Historia y pronóstico, mapa de calor, comparar temporadas y comparar distritos", icon: "chart", ayuda: "historia" })} />
+    <Fragment set:html={accSummary({ title: '<span>Análisis de <span id="an-name">—</span></span>', summary: "Historia y pronóstico, mapa de calor, comparar temporadas y comparar distritos", icon: "chart", ayuda: "historia" })} />
     <div class="acc-body">
     <div class="analysis-head">
       <p class="small muted">Gráficos del distrito que elegiste arriba.</p>
@@ -167,7 +177,7 @@ import Help from "../components/Help.astro";
     $("#kpis").innerHTML =
       kpi("calendar", "Semana base", weekLabel(s.semana), "pronóstico a 4 semanas", "semana_base") +
       kpi("alertOctagon", "Distritos en riesgo alto", `${altos} de ${list.length}`, "probabilidad de brote ≥ 60%", "nivel") +
-      kpi("mosquito", "Casos de dengue esperados", fmt(sum((p) => p.riesgos.dengue.casos_p50 ?? 0)), `rango ${fmt(sum((p) => p.riesgos.dengue.casos_p10 ?? 0))} – ${fmt(sum((p) => p.riesgos.dengue.casos_p90 ?? 0))}`, "casos_esperados") +
+      kpi("mosquito", "Casos de dengue esperados", fmt(sum((p) => p.riesgos.dengue.casos_p50 ?? 0)), `podrían ser entre ${fmt(sum((p) => p.riesgos.dengue.casos_p10 ?? 0))} y ${fmt(sum((p) => p.riesgos.dengue.casos_p90 ?? 0))}`, "casos_esperados") +
       kpi("wave", "Mar (Niño 1+2)", `${s.nino12 > 0 ? "+" : ""}${s.nino12.toFixed(1)} °C`, `pruebas rápidas sugeridas: ${fmt(sum((p) => p.recursos.pruebas))}`, "nino12") +
       kpi("rain", "Distritos con lluvia extrema", `${list.filter((p) => p.inundacion.nivel !== "bajo").length} de ${list.length}`,
         s.ventana_lluvia.con_pronostico ? `pronóstico a 16 días (${list.filter((p) => p.inundacion.nivel === "alto").length} en nivel extremo)` : `en los 14 días previos (${list.filter((p) => p.inundacion.nivel === "alto").length} en nivel extremo)`, "lluvias_extremas") +
@@ -191,7 +201,7 @@ import Help from "../components/Help.astro";
     if (!c) {
       return `<p class="data-note">${icon("info", 18)}<span><strong>Casos 2026 (CDC):</strong> este distrito no figura entre los de mayor número de casos del informe de la semana ${se}; sus casos se agrupan en «demás distritos» ${helpBtn("casos_2026_cdc", "casos 2026")}.</span></p>`;
     }
-    return `<p class="data-note">${icon("activity", 18)}<span><strong>Casos 2026 notificados (CDC, hasta la semana ${se}):</strong> ${fmt(c.casos_2026)} (${fmt(c.tia_2026)} por 100 mil hab.) frente a ${fmt(c.casos_2025)} en el mismo periodo de 2025; ${fmt(c.casos_ultima_semana)} en la última semana${c.defunciones_2026 ? `; ${c.defunciones_2026} defunciones` : ""} ${helpBtn("casos_2026_cdc", "casos 2026")}.</span></p>`;
+    return `<p class="data-note">${icon("activity", 18)}<span><strong>Casos 2026 notificados (CDC, hasta la semana ${se}):</strong> ${fmt(c.casos_2026)} (${fmt(c.tia_2026)} por 100 mil hab.) frente a ${fmt(c.casos_2025)} en el mismo periodo de 2025; ${fmt(c.casos_ultima_semana)} en la última semana${c.defunciones_2026 ? `; ${c.defunciones_2026} ${c.defunciones_2026 === 1 ? "defunción" : "defunciones"}` : ""} ${helpBtn("casos_2026_cdc", "casos 2026")}.</span></p>`;
   }
 
   /** Aviso bajo el titular del distrito: de dónde sale la cifra o qué pasó realmente. */
@@ -269,9 +279,32 @@ import Help from "../components/Help.astro";
   const actionsFor = (nivel: Nivel, recursos: { pruebas: number; camas: number }) =>
     app.contenido.autoridad.dengue[nivel].map((a) => `<li>${fillTemplate(a, recursos)}</li>`).join("");
 
-  const headline = (name: string, r: Risk) =>
-    `<p class="headline-prob"><strong>${pct(r.prob)}</strong> de probabilidad de brote de dengue en ${name} en las próximas 4 semanas.</p>
-     <p>Casos esperados: <strong>${fmt(r.casos_p50 ?? 0)}</strong> <span class="muted">(entre ${fmt(r.casos_p10 ?? 0)} y ${fmt(r.casos_p90 ?? 0)})</span> · Confianza del modelo: <strong>${r.confianza}</strong></p>`;
+  /** El resumen en lenguaje simple: qué tan grave, cuántos casos y qué hacer primero. */
+  function headline(name: string, r: Risk, recursos: { pruebas: number; camas: number }) {
+    const de10 = Math.min(9, Math.max(1, Math.round(r.prob * 10)));
+    const frase = r.prob < 0.05 ? "menos de 1 de cada 10" : r.prob > 0.95 ? "más de 9 de cada 10" : `cerca de ${de10} de cada 10`;
+    const dots = Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.round(r.prob * 10) ? "on" : ""}" style="--i:${i}"></i>`).join("");
+    const primero = fillTemplate(app.contenido.autoridad.dengue[r.nivel][0], recursos);
+    return `<ul class="plain">
+      <li class="p-risk lvl-${r.nivel}">
+        <span class="p-q">¿Habrá brote de dengue en ${name}?</span>
+        <strong class="p-big">${pct(r.prob)}</strong>
+        <span class="p-dots" aria-hidden="true">${dots}</span>
+        <span>de probabilidad en las próximas 4 semanas: <b>${frase}</b>.</span>
+      </li>
+      <li>
+        <span class="p-q">¿Cuántos casos podrían aparecer?</span>
+        <strong class="p-big">${fmt(r.casos_p50 ?? 0)}</strong>
+        <span>es lo más probable. Podrían ser entre <b>${fmt(r.casos_p10 ?? 0)}</b> y <b>${fmt(r.casos_p90 ?? 0)}</b>.</span>
+        <span class="small muted">Confianza del modelo: <b>${r.confianza}</b> ${helpBtn("confianza", "Confianza del modelo")}</span>
+      </li>
+      <li class="p-do">
+        <span class="p-q">¿Qué hago primero?</span>
+        <span class="p-action">${icon("shield", 26)}<b>${primero}</b></span>
+        <a class="small" href="/plan?escenario=${scenarioSel.value}">Ver dónde poner las brigadas →</a>
+      </li>
+    </ul>`;
+  }
 
   function fallbackText(name: string, p: DistrictPrediction) {
     const r = p.riesgos.dengue;
@@ -293,10 +326,10 @@ import Help from "../components/Help.astro";
     const el = $("#detail");
     el.innerHTML = `
       <div class="detail-head">
-        <div>
+        <div class="detail-main">
           <p class="eyebrow">${d.province}, ${d.department} · ${fmt(d.population)} hab. · ${d.altitude} m s. n. m. · agua por red ${Math.round(d.water_access * 100)}%</p>
           <h2>${d.district} ${badge(r.nivel)}</h2>
-          <div id="headline">${headline(d.district, r)}</div>
+          <div id="headline">${headline(d.district, r, p.recursos)}</div>
           ${dataNote(p)}
           ${cdcBox(id)}
         </div>
@@ -307,7 +340,7 @@ import Help from "../components/Help.astro";
         </div>
       </div>
       <div class="detail-grid">
-        <div>
+        <div id="actions-block">
           <h3 class="inline-ico">${icon("shield", 18)} Acciones recomendadas</h3>
           <ol class="actions" id="actions">${actionsFor(r.nivel, p.recursos)}</ol>
           <div class="ai-actions">
@@ -453,7 +486,7 @@ import Help from "../components/Help.astro";
         const r = sim.riesgos.dengue;
         const delta = r.prob - p.riesgos.dengue.prob;
         out.innerHTML = `Con este escenario: <strong>${pct(r.prob)}</strong> de probabilidad de brote (${delta >= 0 ? "+" : ""}${Math.round(delta * 100)} puntos) ${badge(r.nivel)}`;
-        $("#headline").innerHTML = headline(name, r);
+        $("#headline").innerHTML = headline(name, r, sim.recursos);
         $("#actions").innerHTML = actionsFor(r.nivel, sim.recursos);
         $("#riskrows").innerHTML = riskRows(sim.riesgos);
         currentRisk = r;
@@ -570,8 +603,30 @@ import Help from "../components/Help.astro";
   :global(.detail-head) { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
   :global(.detail h2) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 1.7rem; }
   :global(.detail h3) { margin-top: 18px; font-size: 1rem; }
-  :global(.headline-prob) { font-size: 1.1rem; }
-  :global(.headline-prob strong) { font-size: 1.7rem; }
+  :global(.detail-main) { flex: 1 1 100%; min-width: 0; }
+  :global(.plain) { list-style: none; padding: 0; margin: 6px 0 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  :global(.plain > li) { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; background: var(--surface-2); border-top: 5px solid var(--series-1); animation: p-in 0.45s var(--ease) both; }
+  :global(.plain > li:nth-child(2)) { animation-delay: 0.08s; }
+  :global(.plain > li:nth-child(3)) { animation-delay: 0.16s; }
+  :global(.plain > .p-risk.lvl-alto) { background: var(--critical-soft); border-top-color: var(--critical); }
+  :global(.plain > .p-risk.lvl-medio) { background: var(--warning-soft); border-top-color: var(--warning); }
+  :global(.plain > .p-risk.lvl-bajo) { background: var(--good-soft); border-top-color: var(--good); }
+  :global(.plain > .p-do) { background: var(--brand-soft); border-top-color: var(--brand); }
+  :global(.p-q) { font-weight: 700; font-size: 0.95rem; }
+  :global(.p-big) { font-size: 2.8rem; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  :global(.p-dots) { display: flex; gap: 5px; }
+  :global(.p-dots i) { width: 100%; max-width: 20px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); }
+  :global(.p-dots i.on) { animation: p-pop 0.35s var(--ease) both; animation-delay: calc(var(--i) * 60ms + 0.2s); }
+  :global(.p-risk.lvl-alto .p-dots i.on) { background: var(--critical); border-color: var(--critical); }
+  :global(.p-risk.lvl-medio .p-dots i.on) { background: var(--warning); border-color: var(--warning); }
+  :global(.p-risk.lvl-bajo .p-dots i.on) { background: var(--good); border-color: var(--good); }
+  :global(.p-action) { display: flex; gap: 10px; align-items: flex-start; font-size: 1.05rem; line-height: 1.4; }
+  :global(.p-action svg) { flex-shrink: 0; color: var(--brand); }
+  :global(.p-do a) { margin-top: auto; font-weight: 700; }
+  @keyframes -global-p-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes -global-p-pop { from { transform: scale(0.2); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+  @media (max-width: 900px) { :global(.plain) { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { :global(.plain > li), :global(.p-dots i.on) { animation: none; } }
   :global(.climate-chips) { display: flex; gap: 8px; flex-wrap: wrap; }
   :global(.chip-c) { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
   :global(.chip-c svg) { color: var(--brand); }

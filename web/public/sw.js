@@ -65,6 +65,32 @@ async function staleWhileRevalidate(req, cacheName) {
   return hit || (await fresh) || Response.error();
 }
 
+/* Videos: se guarda el archivo completo y, si el navegador pide un trozo (Range), se recorta de la copia */
+async function media(req) {
+  const cache = await caches.open(STATIC);
+  let full = await cache.match(req.url);
+  if (!full) {
+    const res = await fetch(req.url);
+    if (res.status !== 200) return res;
+    await cache.put(req.url, res.clone());
+    full = res;
+  }
+  const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("range") || "");
+  if (!range) return full;
+  const buf = await full.arrayBuffer();
+  const start = Number(range[1]);
+  const end = Math.min(range[2] ? Number(range[2]) : buf.byteLength - 1, buf.byteLength - 1);
+  return new Response(buf.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      "content-type": full.headers.get("content-type") || "application/octet-stream",
+      "content-range": `bytes ${start}-${end}/${buf.byteLength}`,
+      "content-length": String(end - start + 1),
+      "accept-ranges": "bytes",
+    },
+  });
+}
+
 async function navigate(req) {
   try {
     const res = await withTimeout(fetch(req), 4000);
@@ -88,6 +114,7 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") return event.respondWith(navigate(req));
   if (url.pathname.startsWith("/data/")) return event.respondWith(networkFirst(req, DATA, 4000));
   if (url.pathname.startsWith("/models/")) return event.respondWith(cacheFirst(req, MODELS));
+  if (url.pathname.startsWith("/media/")) return event.respondWith(media(req));
   if (url.pathname.startsWith("/_astro/") || url.pathname.startsWith("/icons/") || url.pathname === "/manifest.webmanifest") {
     return event.respondWith(cacheFirst(req, STATIC));
   }

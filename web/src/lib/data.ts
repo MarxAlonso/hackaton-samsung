@@ -158,7 +158,13 @@ export function levelOf(prob: number, t: { alto: number; medio: number }): Nivel
   return prob >= t.alto ? "alto" : prob >= t.medio ? "medio" : "bajo";
 }
 
-export const pct = (p: number) => (p > 0.99 ? ">99%" : p < 0.01 ? "<1%" : `${Math.round(p * 100)}%`);
+export const pct = (p: number) => {
+  if (p > 0.99) return ">99%";
+  if (p < 0.01) return "<1%";
+  const n = Math.round(p * 100);
+  // Si redondear cruza un umbral (30% medio, 60% alto), se trunca para que el número no contradiga el color
+  return `${(n === 60 && p < 0.6) || (n === 30 && p < 0.3) ? n - 1 : n}%`;
+};
 export const fmt = (n: number) => Math.round(n).toLocaleString("es-PE");
 
 export function badge(nivel: Nivel, text = NIVEL_LABEL[nivel]) {

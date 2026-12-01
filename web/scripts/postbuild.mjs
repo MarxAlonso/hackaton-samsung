@@ -13,10 +13,12 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
 const toUrl = (p) => "/" + p.slice(dist.length + 1).split("\\").join("/");
 const fileOf = (u) => (u.endsWith("/") ? join(dist, u, "index.html") : join(dist, u));
 
-const pages = ["/", "/ciudadano/", "/autoridad/", "/plan/", "/impacto/", "/nino-2027/", "/modelo/", "/construccion/", "/offline/"];
+const pages = ["/", "/ciudadano/", "/autoridad/", "/plan/", "/impacto/", "/nino-2027/", "/modelo/", "/construccion/", "/demo/", "/offline/"];
 const fixed = ["/manifest.webmanifest", "/icon.svg", "/favicon.svg", "/icons/icon-192.png", "/icons/badge-96.png"];
 const assets = existsSync(join(dist, "_astro")) ? walk(join(dist, "_astro")).filter((p) => !p.endsWith(".map")).map(toUrl) : [];
-const list = [...pages, ...fixed, ...assets].filter((u) => existsSync(fileOf(u)));
+// Las animaciones 3D (imagen fija y WebM) quedan guardadas para poder exponer sin internet
+const media = existsSync(join(dist, "media")) ? walk(join(dist, "media")).filter((p) => /\.(webm|webp)$/.test(p)).map(toUrl) : [];
+const list = [...pages, ...media, ...fixed, ...assets].filter((u) => existsSync(fileOf(u)));
 
 const hash = createHash("sha1");
 for (const u of list) hash.update(u).update(readFileSync(fileOf(u)));
