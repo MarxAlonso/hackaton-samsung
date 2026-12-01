@@ -12,7 +12,8 @@ const nDistritos = r23.distritos.length;
 const conReal = r23.distritos.filter((p: any) => p.real);
 const aciertos = conReal.filter((p: any) => (p.riesgos.dengue.prob >= 0.5) === p.real.brote).length;
 const millones = (app.distritos.reduce((a: number, d: any) => a + d.population, 0) / 1e6).toFixed(1).replace(".", ",");
-const olmos = actual.distritos.find((p: any) => p.district_id === "lam-olmos").riesgos.dengue;
+const primero: any = [...actual.distritos].sort((a: any, b: any) => b.riesgos.dengue.prob - a.riesgos.dengue.prob)[0];
+const ejemplo = { id: primero.district_id, nombre: app.distritos.find((d: any) => d.district_id === primero.district_id)!.district, ...primero.riesgos.dengue };
 const nivelTxt: Record<string, string> = { alto: "alto", medio: "medio", bajo: "bajo" };
 const mar = `${actual.nino12 > 0 ? "+" : ""}${actual.nino12.toFixed(1).replace(".", ",")} °C`;
 
@@ -25,13 +26,13 @@ const principales = [
   },
   {
     parte: "Solución", seg: 40, titulo: "Para la familia: un semáforo",
-    url: "/ciudadano/?d=lam-olmos", foco: "#light",
-    decir: `Nuestra solución es Alerta Salud Niño, una web que también se instala en el celular. Una familia de Olmos elige su distrito y ve un semáforo, hoy en riesgo ${nivelTxt[olmos.nivel]}, con lo que debe hacer en casa, en palabras sencillas y también en voz alta.`,
+    url: `/ciudadano/?d=${ejemplo.id}`, foco: "#light",
+    decir: `Nuestra solución es Alerta Salud Niño, una web que también se instala en el celular. Una familia de ${ejemplo.nombre} elige su distrito y ve un semáforo, hoy en riesgo de dengue ${nivelTxt[ejemplo.nivel]}, con lo que debe hacer en casa, en palabras sencillas y también en voz alta.`,
     mirar: ["El semáforo.", "El botón «Escuchar este aviso».", "Las acciones para la casa y las señales de alarma."],
   },
   {
     parte: "Solución", seg: 65, titulo: "Para la autoridad: dónde, cuánto y qué hacer",
-    url: "/autoridad/?escenario=actual&d=lam-olmos", foco: "#headline",
+    url: `/autoridad/?escenario=actual&d=${ejemplo.id}`, foco: "#headline",
     decir: "La autoridad de salud recibe tres respuestas: si habrá brote, cuántos casos podrían aparecer y qué hacer primero. Combinamos lluvia, temperatura y mar con casos reales del CDC-MINSA. Y somos claros: hoy no hay casos oficiales recientes por distrito, así que estimamos con clima y marcamos la confianza. Sirve para decidir a quién vigilar primero.",
     mirar: ["Las tres tarjetas grandes.", "La confianza del modelo y el aviso amarillo.", "El mapa y la lista de prioridad, más arriba."],
   },

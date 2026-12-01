@@ -65,13 +65,14 @@ def snapshot(daily, forecast, th, obs_end, use_forecast):
         g = g.sort_values("time").set_index("time").precipitation_sum
         obs = g[(g.index >= start - pd.Timedelta(days=2)) & (g.index <= obs_end)]
         obs_r3 = rolling3(obs)[start:]
-        days = list(obs[start:].items())
-        r3 = list(obs_r3.items())
+        # Un día sin dato (la API a veces devuelve null) no se dibuja ni se cuenta como cero
+        days = list(obs[start:].dropna().items())
+        r3 = list(obs_r3.dropna().items())
         fc_days, fc_r3 = [], []
         if use_forecast and forecast is not None:
             f = forecast[forecast.district_id == did].sort_values("time").set_index("time").precipitation_sum
             f = f[f.index > obs_end]
-            fc_days = list(f.items())
+            fc_days = list(f.dropna().items())
             fc_r3 = list(rolling3(f).dropna().items())
         t = th[did]
         every = r3 + fc_r3

@@ -249,6 +249,15 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
+def non_finite(obj, path="app"):
+    """Rutas de los valores NaN o infinitos, para que un fallo de exportación diga qué campo es."""
+    if isinstance(obj, dict):
+        return [x for k, v in obj.items() for x in non_finite(v, f"{path}.{k}")]
+    if isinstance(obj, (list, tuple)):
+        return [x for i, v in enumerate(obj) for x in non_finite(v, f"{path}[{i}]")]
+    return [path] if isinstance(obj, float) and not math.isfinite(obj) else []
+
+
 def main():
     feats = pd.read_parquet(DATA_PROCESSED / "features.parquet")
     bundles = load_bundles()
@@ -351,6 +360,9 @@ def main():
     }
 
     WEB_DATA.mkdir(parents=True, exist_ok=True)
+    bad = non_finite(app)
+    if bad:
+        raise ValueError(f"{len(bad)} valores NaN o infinitos en app.json: {', '.join(bad[:15])}")
     payload = json.dumps(app, ensure_ascii=False, separators=(",", ":"), allow_nan=False)  # NaN sería JSON inválido
     (WEB_DATA / "app.json").write_text(payload, encoding="utf-8")
     estab = establishments.build(DATA_RAW / "minsa" / "dengue_piura_gore.csv")

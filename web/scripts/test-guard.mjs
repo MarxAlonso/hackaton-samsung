@@ -134,15 +134,19 @@ test("el contexto del navegador se limpia: sin órdenes, sin claves raras, acota
 const ctx = JSON.stringify({ distrito: "Castilla", probabilidad: 0.53, casos_p50: 17, casos_p90: 42, poblacion: 160000, lluvia_mm: 17.3, fecha: "2025-12-29", casos_2026: 10644 });
 const permitidos = numerosPermitidos(ctx, CONOCIMIENTO);
 
+const { Piura: piura, Lambayeque: lambayeque } = CDC2026.departamentos;
+const miles = (n, sep) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+
 test("acepta respuestas que solo usan cifras conocidas, escritas de distintas formas", () => {
   for (const t of [
     "En Castilla la probabilidad de brote es de 53% y se esperan unos 17 casos (hasta 42).",
-    "Piura tiene 11 701 casos este año, según el CDC.",
-    "Piura tiene 11,701 casos y Lambayeque 7 065.",
+    // las cifras salen del informe vigente: cambian cada semana con el reentrenamiento
+    `Piura tiene ${miles(piura.casos_2026, " ")} casos este año, según el CDC.`,
+    `Piura tiene ${miles(piura.casos_2026, ",")} casos y Lambayeque ${miles(lambayeque.casos_2026, " ")}.`,
     "Hay unos 160 mil habitantes y cayeron 17 mm de lluvia.",
     "El último dato oficial es del 29 de diciembre de 2025, en las próximas 4 semanas.",
     "El rango va del percentil 10 al 90 y el umbral extremo es el percentil 99,9.",
-    "Piura registró 716 casos en la última semana.",
+    `Piura registró ${piura.casos_ultima_semana} casos en la última semana.`,
   ]) {
     const r = revisarRespuesta(t, permitidos);
     assert.equal(r.ok, true, `debía aceptarse: ${t} → ${r.ok ? "" : r.motivo + " " + r.detalle}`);
