@@ -26,7 +26,8 @@ BATCH = 6
 GRID = 0.25
 
 
-def _get(url, params=None, retries=6):
+def _get(url, params=None, retries=6, as_json=False):
+    """GET con reintentos. Con `as_json` devuelve el JSON ya leído: una respuesta cortada también se reintenta."""
     for attempt in range(retries):
         try:
             r = requests.get(url, params=params, timeout=120)
@@ -34,10 +35,11 @@ def _get(url, params=None, retries=6):
                 time.sleep(65)
                 continue
             r.raise_for_status()
-            return r
-        except requests.RequestException:
+            return r.json() if as_json else r
+        except (requests.RequestException, ValueError) as exc:  # ValueError: JSON incompleto o dañado
             if attempt == retries - 1:
                 raise
+            print(f"  Reintento {attempt + 1} de {retries - 1}: {type(exc).__name__}")
             time.sleep(5 * (attempt + 1))
     raise RuntimeError(f"No se pudo descargar {url}")
 
@@ -97,7 +99,7 @@ def fetch_climate_daily(end_date):
             "timezone": "America/Lima",
         }
         print(f"  Open-Meteo archivo: celdas {i + 1}-{i + len(chunk)} de {len(cells)}")
-        part = pd.concat(_daily_frames(_get(ARCHIVE_URL, params).json(), list(chunk.cell)))
+        part = pd.concat(_daily_frames(_get(ARCHIVE_URL, params, as_json=True), list(chunk.cell)))
         part = part.rename(columns={"district_id": "cell"})
         part.to_parquet(cache, index=False)
         frames.append(part)
@@ -129,7 +131,7 @@ def fetch_forecast_daily():
             "forecast_days": 16,
             "timezone": "America/Lima",
         }
-        frames += _daily_frames(_get(FORECAST_URL, params).json(), list(chunk.cell))
+        frames += _daily_frames(_get(FORECAST_URL, params, as_json=True), list(chunk.cell))
     by_cell = pd.concat(frames).rename(columns={"district_id": "cell"})
     forecast = districts[["district_id", "cell"]].merge(by_cell, on="cell").drop(columns="cell")
     forecast["time"] = pd.to_datetime(forecast["time"])
