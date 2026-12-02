@@ -2019,6 +2019,448 @@ def scene_desconocido():
     return ((0.0, 0.0, 0.9), 6.4, 28, 0), update
 
 
+# ---------------------------------------------------------------- escenas de «Qué viene en 2027» y «Cómo prepararnos»
+
+
+def popping(t, start, dur=0.1, end=0.93, fade=0.05):
+    """Escala 0 → 1 con un pequeño rebote al aparecer; se oculta al final del bucle para que el ciclo cierre."""
+    k = min(1.0, max(0.0, (t - start) / dur))
+    g = smooth01(k) * (1 - smooth01((t - end) / fade))
+    return max(g * (1 + 0.25 * math.sin(math.pi * k)), 0.001)
+
+
+def make_calendar(color, name, loc=(-1.9, 0.8, 0.0), cell=(2, 1)):
+    n = empty(loc)
+    box((0, 0, 1.25), (1.7, 0.14, 1.6), mat("#ffffff", 0.6), n, bevel=0.08)
+    box((0, -0.09, 1.85), (1.7, 0.06, 0.4), mat(color, 0.4, emit=0.2, name=f"cab{name}"), n, bevel=0.03)
+    for x in (-0.5, 0.5):
+        torus((x, -0.1, 2.08), 0.07, 0.02, mat("#33415c"), n, rot=(math.pi / 2, 0, 0))
+    for j in range(3):
+        for i in range(4):
+            box((-0.55 + i * 0.37, -0.09, 1.38 - j * 0.33), (0.28, 0.03, 0.22), mat("#e6edf7", 0.6), n, bevel=0.01)
+    hm = mat(color, 0.3, emit=0.8, name=f"hoy{name}")
+    hi = box((-0.55 + cell[0] * 0.37, -0.11, 1.38 - cell[1] * 0.33), (0.3, 0.03, 0.24), hm, n, bevel=0.01)
+    return n, hm, hi
+
+
+def hide_flow(f):
+    for o, ph in f.dots:
+        o.scale = (0.001,) * 3
+
+
+def ditch(loc, length, tag):
+    box(loc, (length, 0.7, 0.05), mat("#6b5a45", 0.9, name=f"cauce{tag}"), bevel=0.02)
+    cyl_w = box((loc[0], loc[1], loc[2] + 0.04), (length - 0.1, 0.55, 0.03), mat("#8d7b59", 0.1, alpha=0.9, name=f"aguacauce{tag}"), bevel=0.01)
+    return cyl_w
+
+
+def trash_items(tag, x0, x1, y, n=6):
+    items = []
+    for i in range(n):
+        x = x0 + (x1 - x0) * i / max(n - 1, 1)
+        if i % 2:
+            o = sphere((x, y + 0.08 * (i % 3 - 1), 0.17), 0.14, mat("#4b5563", 0.8, name=f"bolsa{tag}"), scale=(1.1, 0.9, 0.9))
+        else:
+            o = box((x, y + 0.05, 0.14), (0.24, 0.2, 0.16), mat("#a9855e", 0.9, name=f"caja{tag}"), bevel=0.03, rot=(0, 0, 0.4 * i))
+        items.append(o)
+    return items
+
+
+def scene_cal_ahora():
+    """Ahora: limpiar quebradas y revisar el stock."""
+    island(6.0, 3.2, top="#e9d9ae", center=(0.0, 0))
+    cal, hm, hi = make_calendar("#12a34a", "ahora", cell=(1, 1))
+    ditch((1.0, -0.1, 0.02), 3.0, "a")
+    trash = trash_items("a", -0.1, 2.1, -0.1)
+    pn, arm = person((0.2, -0.95, 0), 1.15, "#12a34a")
+    broom = empty((0.5, -0.2, 0.25), pn)
+    cyl((0, 0, 0.3), 0.025, 0.9, mat("#a9855e"), broom, rot=(0.5, 0, 0))
+    box((0, -0.2, 0.0), (0.3, 0.1, 0.08), mat("#e6b95a"), broom, bevel=0.02)
+    crates = []
+    for i, x in enumerate((2.0, 2.65)):
+        n = empty((x, 0.9, 0))
+        box((0, 0, 0.22), (0.55, 0.4, 0.42), mat("#ffffff", 0.5), n, bevel=0.07)
+        box((0, -0.21, 0.22), (0.2, 0.03, 0.07), mat("#e5362f", 0.3, emit=0.4), n, bevel=0.01)
+        box((0, -0.215, 0.22), (0.07, 0.03, 0.2), mat("#e5362f", 0.3, emit=0.4), n, bevel=0.01)
+        crates.append(n)
+    ok = check((1.2, 0.3, 1.9), 0.8)
+    clear = Flow((-0.3, -0.1, 0.12), (2.3, -0.1, 0.12), 0.0, n=6, color="#59c3ff", r=0.06)
+
+    def update(t):
+        sweep = smooth01((t - 0.12) / 0.5)
+        pn.location.x = 0.2 + 1.8 * sweep
+        arm.rotation_euler.y = -0.2 + 0.2 * math.sin(TAU * t * 10)
+        broom.rotation_euler.x = 0.25 * math.sin(TAU * t * 10)
+        for i, o in enumerate(trash):
+            st = 0.12 + 0.5 * i / 6
+            o.scale = (max(1 - smooth01((t - st - 0.04) / 0.05), 0.001) if t < 0.93 else smooth01((t - 0.93) / 0.06) + 0.001,) * 3
+        for i, c in enumerate(crates):
+            c.scale = (popping(t, 0.55 + i * 0.07),) * 3
+        if 0.6 < t < 0.93:
+            clear.update(t, 2)
+        else:
+            hide_flow(clear)
+        ok.scale = (popping(t, 0.72) * 0.8,) * 3
+        emit_strength(hm, 0.3 + 1.0 * (0.5 + 0.5 * math.sin(TAU * t * 4)))
+
+    return ((0.1, 0.0, 1.2), 7.4, 24, -4), update
+
+
+def scene_cal_verano():
+    """Verano: lluvia fuerte, protección de la casa y alerta."""
+    island(6.0, 3.2, top="#dcefc4", side="#8fb877")
+    cal, hm, hi = make_calendar("#e5362f", "verano", cell=(3, 0))
+    house((1.3, 0.7, 0), 1.0)
+    for x in (0.7, 1.0, 1.3, 1.6):
+        sphere((x, -0.25, 0.1), 0.16, mat("#e9dcc0", 0.95), scale=(1.5, 0.8, 0.7))
+    cloud = Cloud((0.9, 0.5, 3.1), 1.0, "#8f9db8")
+    rain = Rain((0.9, 0.0), 1.9, 1.0, 2.8, 0.4, n=60)
+    lamp = mat("#ff3b30", 0.2, emit=1.0, name="lamparaverano")
+    cyl((2.55, -0.2, 0.7), 0.04, 1.4, mat("#33415c"))
+    cyl((2.55, -0.2, 1.5), 0.13, 0.3, lamp)
+    alert = Pulse((2.55, -0.2, 1.5), 0.55, color="#ff3b30", n=2, rot=(math.pi / 2, 0, 0), thick=0.02)
+    bl = bell((2.55, -0.2, 2.15), 0.5)
+    Water(-0.4, 3.0, -1.4, -0.7, 0.02, color="#2f8fd8", warm=None, nx=12, ny=4, amp=0.03)
+    p = palm((-0.6, 1.1, 0), 0.8)
+
+    def update(t):
+        cloud.update(t)
+        rain.update(t, 1.0)
+        k = 0.5 + 0.5 * math.sin(TAU * t * 6)
+        emit_strength(lamp, 0.6 + 3.0 * k)
+        alert.update(t, 4, 1.0)
+        bl.rotation_euler.y = 0.3 * math.sin(TAU * t * 12)
+        emit_strength(hm, 0.3 + 1.2 * k)
+        sway(p, t)
+
+    return ((0.3, 0.0, 1.55), 7.4, 24, -4), update
+
+
+def scene_cal_otono():
+    """Otoño: vigilar; el pronóstico se dispersa."""
+    island(6.0, 3.2, top="#e9d9ae", center=(0.0, 0))
+    cal, hm, hi = make_calendar("#2a78d6", "otono", cell=(0, 2))
+    star = sun((1.6, 0.6, 2.9), 1.0)
+    cloud = Cloud((0.7, 0.6, 3.0), 0.8, "#dfe8f8")
+    Water(0.0, 3.0, -1.4, -0.5, 0.02, color="#2f8fd8", warm=None, nx=12, ny=4, amp=0.04)
+    thermo = Thermo((2.3, 0.2, 0), 1.5)
+    lens = magnifier(0.9)
+    band = []
+    for i in range(5):
+        b = box((0.0 + i * 0.5, -0.95, 0.1), (0.3, 0.3, 0.2), mat("#7fb6ee", 0.4, alpha=0.5, name=f"disp{i}"), bevel=0.04)
+        band.append(b)
+
+    def update(t):
+        cloud.update(t)
+        star[1].rotation_euler.y = TAU * t / 3
+        thermo.set(0.8 - 0.35 * smooth01((t - 0.1) / 0.6) * (1 - smooth01((t - 0.85) / 0.12)))
+        for i, b in enumerate(band):
+            wob = 0.15 + 0.15 * math.sin(TAU * (t * 2 + i * 0.2)) + 0.12 * i * smooth01((t - 0.2) / 0.5)
+            b.scale.z = 1 + 4 * wob
+            b.location.z = 0.1 * (1 + 4 * wob)
+        lens.location = (0.4 + 1.6 * (0.5 - 0.5 * math.cos(TAU * t)), -0.5, 1.3 + 0.05 * math.sin(TAU * t * 4))
+        emit_strength(hm, 0.3 + 1.0 * (0.5 + 0.5 * math.sin(TAU * t * 4)))
+
+    return ((0.3, 0.0, 1.5), 7.4, 24, -4), update
+
+
+def scene_mar_serie():
+    """Puntos del mar frente a Perú: lo observado sube, el pronóstico baja con una banda de incertidumbre."""
+    island(6.6, 2.9, top="#dbe6f7", side="#8ea6c9", center=(0, 0.45))
+    box((0, 1.15, 1.6), (5.6, 0.14, 2.9), mat("#ffffff", 0.6), bevel=0.08)
+    box((0, 1.06, 0.4), (5.2, 0.05, 0.05), mat("#c4d3e8"), bevel=0.01)
+    box((-2.62, 1.06, 1.6), (0.05, 0.05, 2.4), mat("#c4d3e8"), bevel=0.01)
+    base = 0.55
+    thr = 1.3
+    box((0, 0.98, base + thr * 0.9), (5.0, 0.04, 0.045), mat("#e5362f", 0.4, emit=0.5), bevel=0.01)
+    pts = []
+    for i in range(20):
+        x = -2.3 + i * 0.25
+        fc = i > 10
+        v = 0.25 + 1.5 * (i / 10) ** 1.4 if not fc else 1.75 - 0.095 * (i - 10)
+        z = base + v * 0.9
+        m = mat("#2a78d6" if fc else "#eb6834", 0.4, emit=0.3, name=f"punto{i}")
+        o = sphere((x, 0.9, z), 0.09, m)
+        band = None
+        if fc:
+            h = 0.12 + 0.07 * (i - 10)
+            band = box((x, 0.92, z), (0.22, 0.05, h * 1.8), mat("#7fb6ee", 0.4, alpha=0.4, name=f"banda{i}"), bevel=0.01)
+        pts.append((o, band, z, h if fc else 0))
+    thermo = Thermo((-3.0, 0.2, 0), 1.5)
+
+    def update(t):
+        for i, (o, band, z, h) in enumerate(pts):
+            start = 0.04 + i * 0.03 if i <= 10 else 0.5 + (i - 11) * 0.04
+            s = popping(t, start, 0.06, 0.93)
+            o.scale = (s,) * 3
+            if band:
+                band.scale = (1, 1, s)
+        thermo.set(0.25 + 0.7 * smooth01((t - 0.05) / 0.35) - 0.35 * smooth01((t - 0.55) / 0.35) - 0.0)
+
+    return ((0.0, 0.3, 1.45), 7.0, 18, 0), update
+
+
+def scene_noaa_enfen():
+    """NOAA vigila el Pacífico; el ENFEN declara qué pasa en la costa peruana."""
+    island(5.6, 3.0, top="#dfe9f7", side="#8ea6c9")
+    globe = empty((-1.6, 0.1, 1.15))
+    sphere((0, 0, 0), 0.78, mat("#2f8fd8", 0.35), globe)
+    for x, y, z, r, c in ((0.15, 0.7, 0.2, 0.28, "#3fae4a"), (-0.4, 0.55, -0.35, 0.22, "#3fae4a"), (0.5, -0.2, 0.55, 0.18, "#3fae4a")):
+        sphere((x * 0.95, y * 0.95, z * 0.95), r, mat(c, 0.7, name=f"tierra{x}"), globe, scale=(1, 0.35, 1))
+    warm = mat("#ff4a2f", 0.3, emit=1.0, name="parche")
+    sphere((0.0, -0.74, 0.0), 0.3, warm, globe, scale=(1.4, 0.28, 0.8))
+    orb = empty((-1.6, 0.1, 1.15))
+    sat = empty((1.25, 0, 0.4), orb)
+    box((0, 0, 0), (0.28, 0.2, 0.2), mat("#d9e2f2", 0.4, metal=0.4), sat, bevel=0.03)
+    for s in (-1, 1):
+        box((s * 0.3, 0, 0), (0.3, 0.02, 0.18), mat("#2a78d6", 0.3, metal=0.3), sat, bevel=0.005)
+    # ENFEN
+    ed = empty((1.5, 0.5, 0))
+    box((0, 0, 0.55), (1.5, 1.0, 1.1), mat("#eef3fb", 0.6), ed, bevel=0.05)
+    box((0, 0, 1.2), (1.65, 1.12, 0.16), mat("#1c5cab", 0.5), ed)
+    box((0, -0.505, 0.3), (0.34, 0.05, 0.55), mat("#4a7fb8", 0.2), ed)
+    for x in (-0.5, 0.5):
+        box((x, -0.505, 0.65), (0.24, 0.05, 0.3), mat("#9fd4ff", 0.1, emit=0.35), ed)
+    cyl((0.55, 0.0, 1.9), 0.03, 1.4, mat("#33415c"), ed)
+    flag = box((0.82, 0.0, 2.4), (0.55, 0.03, 0.34), mat("#e5362f", 0.4, emit=0.4), ed, bevel=0.01)
+    bl = bell((-0.3, -0.2, 1.75), 0.45)
+    ring = Pulse((1.2, 0.3, 1.75), 0.5, rot=(math.pi / 2, 0, 0), thick=0.02)
+    flow = Flow((-0.9, 0.0, 1.5), (0.8, 0.0, 1.6), 0.5, n=7, color="#ffb81f", r=0.07)
+    bl.location = Vector((1.2, 0.3, 1.75))
+
+    def update(t):
+        globe.rotation_euler.z = TAU * t
+        orb.rotation_euler.z = TAU * t * 2
+        emit_strength(warm, 0.6 + 1.2 * (0.5 + 0.5 * math.sin(TAU * t * 4)))
+        flow.update(t, 2)
+        loud = pulse(t, 0.7, 0.25)
+        ring.update(t, 4, 0.25 + 0.75 * loud)
+        bl.rotation_euler.y = (0.1 + 0.3 * loud) * math.sin(TAU * t * 12)
+        flag.rotation_euler.z = 0.12 * math.sin(TAU * t * 6)
+
+    return ((0.0, 0.0, 1.55), 7.0, 22, 0), update
+
+
+def scene_escala():
+    """Escala del ENFEN: débil, moderado, fuerte y extraordinario."""
+    island(6.0, 3.0, top="#dfe9f7", side="#8ea6c9")
+    steps = []
+    for i, (h, c) in enumerate(((0.5, "#ffe14a"), (1.0, "#ffb347"), (1.5, "#ff7a2f"), (2.1, "#e5362f"))):
+        x = -2.0 + i * 1.3
+        box((x, 0.1, h / 2), (1.1, 1.0, h), mat(c, 0.45, emit=0.1), bevel=0.08)
+        steps.append((x, h))
+    ball_m = mat("#ffffff", 0.3, emit=1.0, name="bola")
+    ball = sphere((0, 0, 0), 0.22, ball_m)
+    ring = Pulse((steps[3][0], 0.1, steps[3][1] + 0.05), 0.7, color="#ff3b30", n=2, thick=0.03)
+    thermo = Thermo((2.6, -0.7, 0), 1.3)
+
+    def update(t):
+        k = t / 0.8
+        if k >= 1.0:
+            ball.location = (steps[3][0], 0.1, steps[3][1] + 0.3)
+            vis = 1 - smooth01((t - 0.9) / 0.08)
+        else:
+            i = min(2, int(k * 3))
+            u = k * 3 - i
+            (x0, h0), (x1, h1) = steps[i], steps[i + 1]
+            ball.location = (x0 + (x1 - x0) * u, 0.1, h0 + (h1 - h0) * u + 0.3 + 0.55 * math.sin(math.pi * u))
+            vis = 1.0
+        if t < 0.05:
+            vis = smooth01(t / 0.05)
+        ball.scale = (max(vis, 0.001),) * 3
+        ring.update(t, 3, smooth01((t - 0.8) / 0.08) * (1 - smooth01((t - 0.93) / 0.05)))
+        thermo.set(0.2 + 0.78 * smooth01(t / 0.8) * (1 - smooth01((t - 0.92) / 0.06)))
+
+    return ((0.0, 0.0, 1.1), 6.6, 22, 0), update
+
+
+def scene_techo():
+    """Revisar techo, canaletas y desagües."""
+    island(5.4, 3.2, top="#cfe6b8")
+    house((0.0, 0.7, 0), 1.7)
+    tube([(-1.15, -0.2, 1.5), (1.15, -0.2, 1.5)], 0.06, mat("#8892a6", 0.4))
+    tube([(1.15, -0.2, 1.5), (1.15, -0.2, 0.1)], 0.06, mat("#8892a6", 0.4))
+    debris = [sphere((-0.9 + 0.35 * i, -0.2, 1.57), 0.1, mat("#5b6b3a", 0.9, name=f"hojas{i}"), scale=(1.2, 0.9, 0.7)) for i in range(6)]
+    cloud = Cloud((-1.2, 0.8, 3.0), 0.6, "#c9d4e8")
+    rain = Rain((-1.2, 0.5), 0.5, 0.3, 2.6, 1.8, n=14)
+    flow = Flow((-1.0, -0.2, 1.62), (1.15, -0.2, 1.62), 0.0, n=6, color="#59c3ff", r=0.06)
+    flow2 = Flow((1.15, -0.2, 1.4), (1.15, -0.2, 0.2), 0.0, n=4, color="#59c3ff", r=0.06)
+    pn, arm = person((-1.85, -0.8, 0), 1.3, "#eb6834")
+    broom = empty((0.5, -0.25, 1.0), pn)
+    cyl((0, 0, 0.3), 0.025, 1.3, mat("#a9855e"), broom, rot=(0.0, 0.4, 0))
+    ok = check((0.0, -0.4, 2.7), 0.8)
+
+    def update(t):
+        cloud.update(t)
+        rain.update(t, 0.6)
+        sweep = smooth01((t - 0.1) / 0.45)
+        pn.location.x = -1.85 + 2.9 * sweep
+        arm.rotation_euler.y = -0.35 + 0.15 * math.sin(TAU * t * 8)
+        for i, o in enumerate(debris):
+            st = 0.1 + 0.45 * i / 6
+            s = (1 - smooth01((t - st - 0.04) / 0.05)) if t < 0.93 else smooth01((t - 0.93) / 0.06)
+            o.scale = (max(s, 0.001),) * 3
+        if 0.6 < t < 0.93:
+            flow.update(t, 2)
+            flow2.update(t, 2)
+        else:
+            hide_flow(flow)
+            hide_flow(flow2)
+        ok.scale = (popping(t, 0.68) * 0.8,) * 3
+
+    return ((0.0, 0.0, 1.35), 6.6, 22, -4), update
+
+
+def scene_mochila():
+    """Mochila de emergencia: agua, linterna, documentos y botiquín."""
+    island(5.4, 3.2, top="#e9d9ae")
+    bag = empty((0, 0.1, 0))
+    orange = mat("#eb6834", 0.6)
+    box((0, 0, 0.7), (1.0, 0.6, 1.3), orange, bag, bevel=0.2)
+    box((0, 0.0, 1.32), (1.0, 0.62, 0.22), mat("#c9521f", 0.6), bag, bevel=0.1)
+    box((0, -0.34, 0.5), (0.7, 0.14, 0.5), mat("#f08a52", 0.6), bag, bevel=0.06)
+    torus((0, 0, 1.5), 0.2, 0.04, mat("#33415c"), bag, rot=(math.pi / 2, 0, 0))
+    for x in (-0.28, 0.28):
+        tube([(x, 0.3, 1.1), (x, 0.4, 0.7), (x, 0.32, 0.2)], 0.04, mat("#33415c"), bag)
+    items = []
+    n = empty((-1.6, -0.5, 0))
+    cyl((0, 0, 0.2), 0.12, 0.5, mat("#ffd21f", 0.4), n, rot=(0, 1.2, 0))
+    cyl((0.28, 0, 0.35), 0.2, 0.18, mat("#33415c"), n, r2=0.1, rot=(0, 1.2, 0))
+    items.append(n)
+    n = empty((1.6, -0.5, 0))
+    cyl((0, 0, 0.32), 0.14, 0.64, mat("#59c3ff", 0.1, alpha=0.8, name="botellamochila"), n)
+    cyl((0, 0, 0.7), 0.06, 0.08, mat("#1c5cab"), n)
+    items.append(n)
+    n = empty((-1.2, -1.15, 0))
+    box((0, 0, 0.05), (0.7, 0.5, 0.1), mat("#bfe6ff", 0.1, alpha=0.5, name="bolsadocs"), n, bevel=0.03)
+    box((0, 0, 0.1), (0.55, 0.38, 0.03), mat("#ffffff", 0.5), n)
+    items.append(n)
+    n = empty((1.25, -1.15, 0))
+    box((0, 0, 0.22), (0.6, 0.4, 0.42), mat("#ffffff", 0.5), n, bevel=0.07)
+    box((0, -0.21, 0.22), (0.22, 0.03, 0.07), mat("#e5362f", 0.3, emit=0.4), n, bevel=0.01)
+    box((0, -0.215, 0.22), (0.07, 0.03, 0.22), mat("#e5362f", 0.3, emit=0.4), n, bevel=0.01)
+    items.append(n)
+    ok = check((0, -0.6, 2.2), 0.9)
+
+    def update(t):
+        bag.location.z = 0.04 * math.sin(TAU * t * 2)
+        for i, it in enumerate(items):
+            it.scale = (popping(t, 0.1 + i * 0.16, 0.1),) * 3
+            it.location.z = 0.12 * math.sin(math.pi * min(1, max(0, (t - 0.1 - i * 0.16) / 0.15)))
+        ok.scale = (popping(t, 0.78) * 0.9,) * 3
+
+    return ((0.0, -0.1, 1.0), 6.2, 24, 0), update
+
+
+def scene_salud():
+    """Fiebre o señales de alarma: ir al centro de salud, sin automedicarse."""
+    island(5.6, 3.0, top="#dfe9f7", side="#8ea6c9")
+    health_post((1.8, 0.7, 0), 1.0)
+    pn, arm = person((-1.8, -0.2, 0), 1.3, "#7a5cd6")
+    therm = empty((0.0, -0.3, 1.6), pn)
+    cyl((0, 0, 0), 0.04, 0.5, mat("#ffffff", 0.2, alpha=0.8, name="termometro"), therm, rot=(0, 0.9, 0))
+    cyl((-0.1, 0, -0.1), 0.045, 0.2, mat("#e5362f", 0.3, emit=0.8), therm, rot=(0, 0.9, 0))
+    warn = Pulse((0.0, -0.25, 1.7), 0.5, color="#ff3b30", n=2, thick=0.025, rot=(math.pi / 2, 0, 0))
+    flow = Flow((-0.9, -0.1, 1.4), (1.3, 0.2, 1.7), 0.6, n=8, color="#ffffff", r=0.07)
+    ok = check((1.8, 0.0, 2.2), 0.8)
+    bl = bell((1.8, 0.0, 2.9), 0.45)
+
+    def update(t):
+        walk = smooth01((t - 0.35) / 0.35) * (1 - smooth01((t - 0.9) / 0.08))
+        pn.location.x = -1.8 + 2.6 * walk
+        pn.location.y = -0.2 - 0.4 * walk
+        pn.rotation_euler.z = -0.4 * math.sin(math.pi * walk)
+        arm.rotation_euler.y = -0.3 * (1 - walk)
+        therm.scale = (max(popping(t, 0.08, 0.1, 0.4, 0.05), 0.001) if t < 0.5 else 0.001,) * 3
+        warn.update(t, 3, 1.0 if t < 0.35 else 0.0)
+        for o, m, ph in warn.items:
+            o.location = (pn.location.x, pn.location.y - 0.05, 1.75)
+        if 0.3 < t < 0.8:
+            flow.update(t, 2)
+        else:
+            hide_flow(flow)
+        ok.scale = (popping(t, 0.72) * 0.8,) * 3
+        bl.rotation_euler.y = 0.3 * math.sin(TAU * t * 12) * pulse(t, 0.8, 0.12)
+
+    return ((0.0, 0.0, 1.5), 6.9, 22, 0), update
+
+
+def scene_limpieza():
+    """Un barrio limpia su quebrada: sale la basura y el agua corre."""
+    island(6.2, 3.2, top="#dcefc4", side="#8fb877")
+    ditch((0.0, -0.2, 0.02), 5.0, "b")
+    trash = trash_items("b", -2.0, 2.0, -0.2, n=8)
+    a, arm_a = person((-1.8, -1.0, 0), 1.2, "#1c5cab")
+    b, arm_b = person((0.2, -1.05, 0), 1.2, "#eb6834")
+    for pn in (a, b):
+        br = empty((0.5, -0.25, 0.25), pn)
+        cyl((0, 0, 0.3), 0.025, 0.9, mat("#a9855e"), br, rot=(0.5, 0, 0))
+        box((0, -0.2, 0.0), (0.3, 0.1, 0.08), mat("#e6b95a"), br, bevel=0.02)
+    flow = Flow((-2.2, -0.2, 0.1), (2.2, -0.2, 0.1), 0.0, n=8, color="#59c3ff", r=0.06)
+    ok = check((0.0, 0.6, 1.9), 0.9)
+    h = house((-1.2, 1.2, 0), 0.8)
+    house((1.4, 1.2, 0), 0.8, "#bfe0ff", "#1c5cab")
+
+    def update(t):
+        sweep = smooth01((t - 0.08) / 0.55)
+        a.location.x = -1.8 + 1.6 * sweep
+        b.location.x = 0.2 + 1.6 * sweep
+        for arm in (arm_a, arm_b):
+            arm.rotation_euler.y = -0.2 + 0.2 * math.sin(TAU * t * 10)
+        for i, o in enumerate(trash):
+            st = 0.08 + 0.55 * i / 8
+            s = (1 - smooth01((t - st - 0.05) / 0.06)) if t < 0.93 else smooth01((t - 0.93) / 0.06)
+            o.scale = (max(s, 0.001),) * 3
+        if 0.55 < t < 0.93:
+            flow.update(t, 2)
+        else:
+            hide_flow(flow)
+        ok.scale = (popping(t, 0.7) * 0.9,) * 3
+
+    return ((0.0, 0.0, 1.05), 7.0, 24, -4), update
+
+
+def scene_preparacion():
+    """Una familia se prepara: tapa el agua, arma su mochila y se informa."""
+    island(6.4, 3.6, top="#dcefc4", side="#8fb877", center=(0, 0))
+    house((-1.7, 1.0, 0), 1.2)
+    bucket((-0.2, -0.5, 0), 1.2)
+    lid = empty((-0.2, -0.5, 1.8))
+    cyl((0, 0, 0), 0.5, 0.09, mat("#ff8a4c", 0.4), lid)
+    sphere((0, 0, 0.1), 0.1, mat("#ff8a4c", 0.4), lid)
+    bag = empty((1.5, -0.4, 0))
+    box((0, 0, 0.5), (0.7, 0.45, 0.95), mat("#eb6834", 0.6), bag, bevel=0.16)
+    box((0, 0, 0.98), (0.7, 0.47, 0.16), mat("#c9521f", 0.6), bag, bevel=0.07)
+    box((0, -0.26, 0.35), (0.5, 0.1, 0.38), mat("#f08a52", 0.6), bag, bevel=0.05)
+    adult, arm = person((-0.9, -1.0, 0), 1.2, "#1c5cab")
+    kid, karm = person((0.2, -1.2, 0), 0.8, "#12a34a")
+    phone = empty((0.5, -0.3, 0.9), adult)
+    box((0, 0, 0), (0.2, 0.05, 0.34), mat("#1f2a44", 0.4), phone, bevel=0.03)
+    box((0, -0.03, 0), (0.16, 0.02, 0.28), mat("#2a78d6", 0.3, emit=0.8, name="pantallaprep"), phone, bevel=0.02)
+    bl = bell((1.4, 0.6, 2.4), 0.55)
+    ring = Pulse((1.4, 0.6, 2.35), 0.55, rot=(math.pi / 2, 0, 0), thick=0.025)
+    cloud = Cloud((2.0, 1.2, 3.2), 0.7, "#aebbd2")
+    checks = [check((-0.2, -0.7, 2.2), 0.7), check((1.5, -0.5, 1.7), 0.7), check((-0.5, -0.5, 2.5), 0.001)]
+    p = palm((2.7, 0.4, 0), 0.8)
+
+    def update(t):
+        cloud.update(t)
+        down = smooth01((t - 0.12) / 0.2) * (1 - smooth01((t - 0.9) / 0.08))
+        lid.location.z = 1.95 - 1.15 * down
+        lid.rotation_euler.y = -0.35 * (1 - down)
+        bag.scale = (popping(t, 0.4, 0.12),) * 3
+        arm.rotation_euler.y = -0.3 * (1 - down)
+        karm.rotation_euler.y = 0.2 * math.sin(TAU * t * 3)
+        checks[0].scale = (popping(t, 0.34) * 0.7,) * 3
+        checks[1].scale = (popping(t, 0.56) * 0.7,) * 3
+        loud = pulse(t, 0.8, 0.15)
+        ring.update(t, 4, 0.2 + 0.8 * loud)
+        bl.rotation_euler.y = (0.1 + 0.3 * loud) * math.sin(TAU * t * 12)
+        sway(p, t)
+
+    return ((0.2, 0.0, 1.15), 7.4, 24, -6), update
+
+
 SCENES = {
     # nombre: (constructor, ancho, alto, cuadros a 24 fps)
     "hero": (scene_hero, 1280, 800, 192),
@@ -2059,6 +2501,18 @@ SCENES = {
     "cult_poblacion": (scene_poblacion, 600, 400, 96),
     "cult_agroexp": (scene_agroexp, 600, 400, 96),
     "desconocido": (scene_desconocido, 600, 400, 96),
+    # «Qué viene en 2027» y «Cómo prepararnos»
+    "cal_ahora": (scene_cal_ahora, 600, 400, 96),
+    "cal_verano": (scene_cal_verano, 600, 400, 96),
+    "cal_otono": (scene_cal_otono, 600, 400, 96),
+    "mar_serie": (scene_mar_serie, 600, 400, 96),
+    "noaa_enfen": (scene_noaa_enfen, 600, 400, 96),
+    "escala": (scene_escala, 600, 400, 96),
+    "techo": (scene_techo, 600, 400, 96),
+    "mochila": (scene_mochila, 600, 400, 96),
+    "salud": (scene_salud, 600, 400, 96),
+    "limpieza": (scene_limpieza, 600, 400, 96),
+    "preparacion": (scene_preparacion, 800, 600, 120),
 }
 
 

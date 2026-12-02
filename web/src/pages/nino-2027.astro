@@ -3,6 +3,8 @@ import Layout from "../layouts/Layout.astro";
 import PageGuide from "../components/PageGuide.astro";
 import Acc from "../components/Acc.astro";
 import Help from "../components/Help.astro";
+import Scene3D from "../components/Scene3D.astro";
+import { CALENDARIO as calendario } from "../lib/calendario";
 import { icon } from "../lib/icons";
 import app from "../../public/data/app.json";
 
@@ -59,11 +61,6 @@ const hist = disc.evento_historico;
 const ESCALA = [
   { n: "Débil", r: "+0,4 a +1,0 °C" }, { n: "Moderado", r: "+1,0 a +1,7 °C" }, { n: "Fuerte", r: "+1,7 a +3,0 °C" }, { n: "Extraordinario", r: "más de +3,0 °C" },
 ];
-const calendario = [
-  { cuando: "Ahora (oct–dic 2026)", que: "El mar frente a Perú ya está muy caliente. Es la ventana para preparar: limpiar quebradas y drenes, revisar stock de pruebas y camas, mapear criaderos y a las familias sin agua por red.", icono: "target" },
-  { cuando: "Verano (ene–mar 2027)", que: "Temporada de lluvias con el mar aún caliente: mayor riesgo de lluvias extremas, inundaciones y huaicos, y de dengue y leptospirosis después de cada lluvia. Alerta y respuesta.", icono: "flood" },
-  { cuando: "Otoño (abr–jun 2027)", que: "NOAA ve más probable que El Niño global vaya pasando a neutral, pero el pronóstico para el mar frente a Perú tiene mucha dispersión en esos meses. Vigilar y no bajar la guardia.", icono: "calendar" },
-];
 ---
 
 <Layout title="Qué viene en 2027" active="nino2027" wide description="Pronóstico oficial de NOAA para El Niño 2026–2027 y qué significa para Tumbes, Piura y Lambayeque.">
@@ -99,7 +96,13 @@ const calendario = [
 
       <Acc id="p-fuerte" open title="¿Qué tan fuerte será El Niño? Probabilidades oficiales de NOAA" icon="chart" help="noaa_probabilidades"
            summary={`Emitido en ${mesLargo(prob.emitido + "-01")} · ${peakSeason ? `${peakSeason.el_nino_por_fuerza_pct.muy_fuerte}% de El Niño muy fuerte en el verano (${peakSeason.etiqueta})` : ""}${neutralSeason ? ` · vuelve a neutral hacia ${neutralSeason.etiqueta}` : ""}`}>
-        <p class="small muted">Cada barra es una temporada de 3 meses. La altura azul es la probabilidad de El Niño; el tono dice qué tan fuerte (más oscuro, más fuerte). Lo que falta hasta 100% es neutral (gris) o La Niña. Se mide en la región Niño 3.4 del Pacífico central, con el índice RONI.</p>
+        <div class="with-scene">
+          <Scene3D name="nino2027" alt="El mar se calienta mientras unas barras de probabilidad suben, temporada tras temporada" />
+          <div>
+            <p><strong>En palabras simples:</strong> cada barra es una temporada de tres meses. Cuanto más alta y más oscura, más probable es que haya El Niño y que sea fuerte.</p>
+            <p class="small muted">Cada barra es una temporada de 3 meses. La altura azul es la probabilidad de El Niño; el tono dice qué tan fuerte (más oscuro, más fuerte). Lo que falta hasta 100% es neutral (gris) o La Niña. Se mide en la región Niño 3.4 del Pacífico central, con el índice RONI.</p>
+          </div>
+        </div>
         <div class="chart-wrap">
           <svg viewBox={`0 0 ${W1} ${H1}`} role="img" aria-label="Probabilidad de El Niño por temporada y por fuerza, según NOAA">
             {[0, 25, 50, 75, 100].map((t) => (
@@ -149,7 +152,13 @@ const calendario = [
 
       <Acc id="p-mar" open title="El mar frente a Perú: lo observado y lo que pronostica el modelo CFSv2" icon="wave" help="cfsv2"
            summary={`Hoy +${(disc.indices_ultimo_mes_C?.nino12 ?? 0).toFixed(1)} °C · el modelo lo ve en +${peak?.media} °C en ${mesLabel(peak?.mes ?? "2026-11")} y bajando hacia el otoño de 2027`}>
-        <p class="small muted">Anomalía mensual de la temperatura del mar en la región Niño 1+2 (frente a Perú y Ecuador), en grados sobre lo normal. Los puntos naranjas son lo observado; la línea azul es el promedio de 40 corridas del modelo CFSv2 de NOAA y la banda, el rango entre el 10% y el 90% de esas corridas.</p>
+        <div class="with-scene">
+          <Scene3D name="mar_serie" alt="Puntos naranjas que suben, lo observado, y puntos azules con una banda que baja, el pronóstico, sobre una línea roja de nivel extraordinario" />
+          <div>
+            <p><strong>En palabras simples:</strong> los puntos naranjas son lo que ya se midió frente a la costa; los azules, lo que el modelo espera. La banda muestra cuánto puede variar. Por encima de la línea roja el mar estaría en nivel «extraordinario».</p>
+            <p class="small muted">Anomalía mensual de la temperatura del mar en la región Niño 1+2 (frente a Perú y Ecuador), en grados sobre lo normal. Los puntos naranjas son lo observado; la línea azul es el promedio de 40 corridas del modelo CFSv2 de NOAA y la banda, el rango entre el 10% y el 90% de esas corridas.</p>
+          </div>
+        </div>
         <div class="chart-wrap">
           <svg viewBox={`0 0 ${W2} ${H2}`} role="img" aria-label="Temperatura del mar frente a Perú, observada y pronosticada por el modelo CFSv2">
             {ticks2.map((t) => (
@@ -184,21 +193,30 @@ const calendario = [
       </Acc>
 
       <Acc id="p-prepara" title="¿Qué significa para Tumbes, Piura y Lambayeque?" icon="map" help="nino_2027" open>
-        <p>NOAA pronostica El Niño <strong>global</strong> (Pacífico central) y el modelo CFSv2 el mar <strong>frente a Perú</strong>. El que declara «El Niño costero» y su magnitud en el Perú es el <strong>ENFEN</strong>, que mantiene el estado de alerta (comunicado 16-2026) y prevé caudales sobre lo normal en los ríos Tumbes, Chira, Piura y Lambayeque.</p>
+        <div class="with-scene">
+          <Scene3D name="noaa_enfen" alt="Un satélite rodea el planeta y vigila una mancha caliente en el Pacífico; el aviso viaja a la institución peruana que declara la alerta" />
+          <p>NOAA pronostica El Niño <strong>global</strong> (Pacífico central) y el modelo CFSv2 el mar <strong>frente a Perú</strong>. El que declara «El Niño costero» y su magnitud en el Perú es el <strong>ENFEN</strong>, que mantiene el estado de alerta (comunicado 16-2026) y prevé caudales sobre lo normal en los ríos Tumbes, Chira, Piura y Lambayeque.</p>
+        </div>
         <div class="two">
           <div>
             <h3>Escala del ENFEN para El Niño costero</h3>
             <p class="small muted">Según la anomalía del mar frente a Perú (Niño 1+2) promediada en 3 meses.</p>
+            <Scene3D class="small escala-fig" name="escala" alt="Cuatro escalones que suben, de débil a extraordinario, y una bola que los sube uno por uno" />
             <ul class="escala">{ESCALA.map((e) => <li><strong>{e.n}</strong><span>{e.r}</span></li>)}</ul>
             <p class="small muted">Hoy el valor mensual está en <strong>+{(disc.indices_ultimo_mes_C?.nino12 ?? 0).toFixed(1)} °C</strong>; los grandes eventos de 1983, 1998 y 2017 pasaron de +3 °C.</p>
           </div>
-          <div>
-            <h3>Calendario de preparación</h3>
-            <ol class="timeline">{calendario.map((c) => <li><span class="acc-ico"><Fragment set:html={icon(c.icono, 18)} /></span><div><strong>{c.cuando}</strong><p class="small muted">{c.que}</p></div></li>)}</ol>
-          </div>
         </div>
+        <h3>Calendario de preparación</h3>
+        <div class="cal-cards">{calendario.map((c) => (
+          <article class="cal-card">
+            <Scene3D class="small" name={c.scene} alt={c.alt} />
+            <strong class="inline-ico"><Fragment set:html={icon(c.icono, 18)} /> {c.cuando}</strong>
+            <p class="small muted">{c.que}</p>
+          </article>
+        ))}</div>
         <div class="cta">
-          <a class="btn primary" href="/autoridad"><Fragment set:html={icon("hospital", 18)} /> Ver qué distritos vigilar hoy</a>
+          <a class="btn primary" href="/preparacion"><Fragment set:html={icon("shield", 18)} /> Cómo prepararnos, paso a paso</a>
+          <a class="btn" href="/autoridad"><Fragment set:html={icon("hospital", 18)} /> Ver qué distritos vigilar hoy</a>
           <a class="btn" href="/impacto"><Fragment set:html={icon("droplet", 18)} /> Alimentos y suministros en riesgo</a>
           <a class="btn" href="/ciudadano"><Fragment set:html={icon("home", 18)} /> Qué hacer en mi casa</a>
         </div>
@@ -230,6 +248,10 @@ const calendario = [
   .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; margin: 6px 0 14px; }
   .escala { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 6px; }
   .escala li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; background: var(--surface-2); border-radius: 8px; }
+  .cal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 8px 0 16px; }
+  .cal-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+  .cal-card p { margin: 0; }
+  :global(.escala-fig) { max-width: 320px; margin: 4px 0 10px; }
   .timeline { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
   .timeline li { display: flex; gap: 12px; align-items: flex-start; }
   .timeline p { margin: 2px 0 0; }

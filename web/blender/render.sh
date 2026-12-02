@@ -9,7 +9,7 @@ FRAMES="${FRAMES:-$(mktemp -d)}"
 OUT=public/media
 mkdir -p "$OUT" "$FRAMES"
 SCENES=("$@")
-[ ${#SCENES[@]} -gt 0 ] || SCENES=(hero ciudadano autoridad plan impacto nino2027 modelo riesgo_alto riesgo_medio riesgo_bajo casos accion simulador lluvias establecimientos analisis eda lepto dengue_casa ira calor alertas comunidad asistente agua_red suministros ajuste cult_arroz cult_mango cult_banano cult_frutales cult_transporte cult_poblacion cult_agroexp desconocido)
+[ ${#SCENES[@]} -gt 0 ] || SCENES=(hero ciudadano autoridad plan impacto nino2027 modelo riesgo_alto riesgo_medio riesgo_bajo casos accion simulador lluvias establecimientos analisis eda lepto dengue_casa ira calor alertas comunidad asistente agua_red suministros ajuste cult_arroz cult_mango cult_banano cult_frutales cult_transporte cult_poblacion cult_agroexp desconocido cal_ahora cal_verano cal_otono mar_serie noaa_enfen escala techo mochila salud limpieza preparacion)
 
 for s in "${SCENES[@]}"; do
   rm -f "$FRAMES/$s"_*.png
@@ -17,7 +17,7 @@ for s in "${SCENES[@]}"; do
     || { tail -30 "$FRAMES/$s.log"; exit 1; }
   case "$s" in
     hero) W=1280; H=800; POSTER=170 ;;
-    riesgo_*|casos|accion|eda|lepto|dengue_casa|ira|calor|alertas|comunidad|asistente|agua_red|suministros|ajuste|cult_*|desconocido) W=600; H=400; POSTER=48 ;;
+    riesgo_*|casos|accion|eda|lepto|dengue_casa|ira|calor|alertas|comunidad|asistente|agua_red|suministros|ajuste|cult_*|desconocido|cal_*|mar_serie|noaa_enfen|escala|techo|mochila|salud|limpieza) W=600; H=400; POSTER=48 ;;
     *) W=800; H=600; POSTER=60 ;;
   esac
   # Los cuadros salen con fondo transparente: aquí se les pone el cielo (degradado de arriba hacia abajo)

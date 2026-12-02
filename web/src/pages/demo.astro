@@ -76,6 +76,12 @@ const respaldo = [
     mirar: ["Las probabilidades por temporada.", "Lo que el pronóstico no dice."],
   },
   {
+    parte: "Preguntas", titulo: "Cómo prepararnos",
+    url: "/preparacion/", foco: "#casa",
+    decir: "Para cada persona hay un paso concreto, con un dibujo que lo explica: tapar el agua, cuidar el techo, armar la mochila, conocer la ruta segura. Para los barrios, limpiar quebradas; para las autoridades, asegurar suministros y brigadas.",
+    mirar: ["Los tres tiempos: ahora, verano y otoño.", "Cada paso con su animación y su lista de acciones."],
+  },
+  {
     parte: "Preguntas", titulo: "Lo que el modelo sí y no sabe",
     url: "/modelo/", foco: "main",
     decir: "Mostramos las métricas completas, también las malas. Con casos recientes detecta bien los brotes; solo con clima ordena los distritos pero calcula mal cuántos casos habrá.",
@@ -100,7 +106,7 @@ const mmss = (v: number) => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, 
 
 // Lo que se revisa antes del evento
 const paginas = [...new Set(pasos.map((p) => p.url.split("?")[0]))];
-const archivos = ["/data/app.json", "/data/series.json", "/models/prod_clima_dengue_outbreak.onnx", ...["hero", "ciudadano", "autoridad", "plan", "impacto", "nino2027", "modelo", "riesgo_alto", "riesgo_medio", "riesgo_bajo", "casos", "accion", "simulador", "lluvias", "establecimientos", "analisis", "eda", "lepto", "dengue_casa", "ira", "calor", "alertas", "comunidad", "asistente", "agua_red", "suministros", "ajuste", "cult_arroz", "cult_mango", "cult_banano", "cult_frutales", "cult_transporte", "cult_poblacion", "cult_agroexp", "desconocido"].flatMap((n) => [`/media/${n}.webm`, `/media/${n}.webp`])];
+const archivos = ["/data/app.json", "/data/series.json", "/models/prod_clima_dengue_outbreak.onnx", ...["hero", "ciudadano", "autoridad", "plan", "impacto", "nino2027", "modelo", "riesgo_alto", "riesgo_medio", "riesgo_bajo", "casos", "accion", "simulador", "lluvias", "establecimientos", "analisis", "eda", "lepto", "dengue_casa", "ira", "calor", "alertas", "comunidad", "asistente", "agua_red", "suministros", "ajuste", "cult_arroz", "cult_mango", "cult_banano", "cult_frutales", "cult_transporte", "cult_poblacion", "cult_agroexp", "desconocido", "cal_ahora", "cal_verano", "cal_otono", "mar_serie", "noaa_enfen", "escala", "techo", "mochila", "salud", "limpieza", "preparacion"].flatMap((n) => [`/media/${n}.webm`, `/media/${n}.webp`])];
 ---
 
 <!doctype html>

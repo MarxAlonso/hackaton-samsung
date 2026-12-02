@@ -13,7 +13,7 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
 const toUrl = (p) => "/" + p.slice(dist.length + 1).split("\\").join("/");
 const fileOf = (u) => (u.endsWith("/") ? join(dist, u, "index.html") : join(dist, u));
 
-const pages = ["/", "/ciudadano/", "/autoridad/", "/plan/", "/impacto/", "/nino-2027/", "/modelo/", "/construccion/", "/demo/", "/offline/"];
+const pages = ["/", "/ciudadano/", "/autoridad/", "/plan/", "/impacto/", "/nino-2027/", "/preparacion/", "/modelo/", "/construccion/", "/demo/", "/offline/"];
 const fixed = ["/manifest.webmanifest", "/icon.svg", "/favicon.svg", "/icons/icon-192.png", "/icons/badge-96.png"];
 const assets = existsSync(join(dist, "_astro")) ? walk(join(dist, "_astro")).filter((p) => !p.endsWith(".map")).map(toUrl) : [];
 // Las animaciones 3D (imagen fija y WebM) quedan guardadas para poder exponer sin internet

@@ -3,6 +3,7 @@
 // Cada paso lleva a la parte de la página de la que habla (abre el apartado si está cerrado y la resalta).
 import Scene3D from "./Scene3D.astro";
 import { icon } from "../lib/icons";
+import type { SceneName } from "../lib/scene";
 
 interface Step {
   icon: string;
@@ -12,7 +13,7 @@ interface Step {
   target?: string;
 }
 interface Props {
-  scene: "ciudadano" | "autoridad" | "plan" | "impacto" | "nino2027" | "modelo";
+  scene: SceneName;
   alt: string;
   /** La pregunta que responde la página, en una línea. */
   question: string;

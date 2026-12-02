@@ -97,7 +97,7 @@ const casos26 = cdc ? Object.values(cdc.departamentos as Record<string, any>).re
         <p class="eyebrow"><Fragment set:html={icon("wave", 14)} /> Qué viene en 2027</p>
         <h2>NOAA da <span class="grad">{peakSeason.el_nino_por_fuerza_pct.muy_fuerte}%</span> de probabilidad a un El Niño <em>muy fuerte</em> en el verano ({peakSeason.etiqueta}){histMax ? `, y ${histMax}% de que sea el más fuerte desde 1950` : ""}.</h2>
         <p class="muted">El mar frente a Perú ya está <strong>+{(n27.discusion?.indices_ultimo_mes_C?.nino12 ?? nino).toFixed(1).replace(".", ",")} °C</strong> sobre lo normal. Las lluvias del verano llegarán con el mar caliente: es ahora cuando se prepara.</p>
-        <a class="btn primary" href="/nino-2027">Ver el pronóstico completo <Fragment set:html={icon("arrowRight", 16)} /></a>
+        <div class="cta"><a class="btn primary" href="/nino-2027">Ver el pronóstico completo <Fragment set:html={icon("arrowRight", 16)} /></a> <a class="btn" href="/preparacion"><Fragment set:html={icon("shield", 16)} /> Cómo prepararnos</a></div>
       </div>
       <ol class="mini-bars" aria-label="Probabilidad de El Niño muy fuerte por temporada">
         {temporadas.slice(0, 8).map((t: any) => (

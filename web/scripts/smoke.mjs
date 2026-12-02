@@ -34,6 +34,7 @@ const PAGES = {
   "/plan/": "Plan de acción",
   "/impacto/": "Alimentos y suministros",
   "/nino-2027/": "Qué viene en 2027",
+  "/preparacion/": "Cómo prepararnos",
   "/modelo/": "Cómo funciona el modelo",
   "/construccion/": "Cómo se construyó",
   "/demo/": "Demo guiada",

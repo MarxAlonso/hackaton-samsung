@@ -1,0 +1,266 @@
+---
+import Layout from "../layouts/Layout.astro";
+import PageGuide from "../components/PageGuide.astro";
+import Scene3D from "../components/Scene3D.astro";
+import { icon } from "../lib/icons";
+import { CALENDARIO } from "../lib/calendario";
+import type { SceneName } from "../lib/scene";
+import app from "../../public/data/app.json";
+
+// Todo el texto de las acciones sale de los mismos textos que usan las demás páginas (ml/src/content.py),
+// para que el sitio diga siempre lo mismo. Aquí solo se ordena en pasos y se le pone un dibujo a cada uno.
+const c: any = (app as any).contenido;
+const enf = c.enfermedades;
+const ciu = c.ciudadano;
+const fl = c.lluvia_extrema;
+const mar = (app as any).nino_2027?.discusion?.indices_ultimo_mes_C?.nino12 as number | undefined;
+
+interface Paso { id: string; scene: SceneName; alt: string; titulo: string; porque: string; hacer: string[]; alarma?: string; enlace?: { href: string; texto: string } }
+
+const casa: Paso[] = [
+  {
+    id: "criaderos", scene: "dengue_casa", titulo: "Tapa y voltea lo que junta agua",
+    alt: "Una persona tapa el balde con agua y voltea una llanta, y el zancudo se va",
+    porque: enf.dengue.causa, hacer: ciu.dengue,
+    alarma: enf.dengue.senal_alarma,
+  },
+  {
+    id: "agua", scene: "eda", titulo: "Toma solo agua segura y lávate las manos",
+    alt: "Una olla hierve agua, un jarro se llena con agua segura y se lavan las manos con jabón",
+    porque: enf.eda.causa, hacer: ciu.eda, alarma: enf.eda.senal_alarma,
+  },
+  {
+    id: "techo", scene: "techo", titulo: "Cuida tu techo, tus canaletas y tus desagües",
+    alt: "Una persona limpia con una escoba las hojas de la canaleta y el agua de lluvia vuelve a correr por el desagüe",
+    porque: fl.info.causa, hacer: [fl.ciudadano.medio[0], fl.ciudadano.medio[2]],
+  },
+  {
+    id: "mochila", scene: "mochila", titulo: "Arma tu mochila de emergencia",
+    alt: "Una mochila naranja con una linterna, una botella de agua, los documentos en una bolsa cerrada y un botiquín que aparecen uno por uno",
+    porque: "Con lluvia extrema puede hacer falta salir rápido. Si todo está junto y a mano, no pierdes tiempo.",
+    hacer: [fl.ciudadano.alto[0], fl.ciudadano.medio[1]],
+  },
+  {
+    id: "ruta", scene: "cult_poblacion", titulo: "Conoce tu zona segura y tu ruta",
+    alt: "El agua sube entre las casas de un pueblo mientras la gente va hacia un refugio en la parte alta",
+    porque: "Saber adónde ir y por dónde, antes de que llueva, te ahorra minutos importantes.",
+    hacer: [fl.ciudadano.alto[1], fl.ciudadano.alto[2]],
+  },
+  {
+    id: "despues", scene: "lepto", titulo: "Después de una inundación, cuida tus pies, tu agua y tu comida",
+    alt: "Una rata rodea un charco prohibido y unas botas esperan para cruzar con cuidado",
+    porque: fl.info.despues, hacer: [fl.ciudadano.alto[3], ...ciu.leptospirosis.slice(0, 2)], alarma: enf.leptospirosis.senal_alarma,
+  },
+  {
+    id: "calor", scene: "calor", titulo: "Cuídate del calor",
+    alt: "Sol fuerte: una persona con sombrero toma agua a la sombra de una palmera",
+    porque: enf.golpe_calor.causa, hacer: ciu.golpe_calor,
+  },
+  {
+    id: "frio", scene: "ira", titulo: "Cuídate de los resfríos y la tos",
+    alt: "Una persona abrigada con bufanda y mascarilla, con frío y nieve alrededor",
+    porque: enf.ira.causa, hacer: ciu.ira,
+  },
+  {
+    id: "salud", scene: "salud", titulo: "Si hay señales de alarma, ve al centro de salud",
+    alt: "Una persona con fiebre se dirige al puesto de salud y recibe atención",
+    porque: "Algunas enfermedades empeoran rápido. Reconocer las señales a tiempo ayuda a pedir atención cuanto antes.",
+    hacer: [ciu.dengue[2], "No te automediques: es el personal de salud quien indica el tratamiento."],
+    alarma: enf.dengue.senal_alarma,
+  },
+  {
+    id: "alertas", scene: "alertas", titulo: "Activa las alertas de tu celular",
+    alt: "Un aviso viaja de una nube de lluvia a un celular y suena la campana",
+    porque: "Te avisamos cuando el riesgo de dengue o de lluvias extremas suba en tu distrito, aunque la app esté cerrada.",
+    hacer: ["Elige tu distrito en la página del ciudadano y toca «Activar alertas».", "Solo guardamos tu distrito y la dirección técnica de tu navegador: ningún dato personal."],
+    enlace: { href: "/ciudadano", texto: "Ver mi distrito y activar alertas" },
+  },
+];
+
+const barrio: Paso[] = [
+  {
+    id: "quebradas", scene: "limpieza", titulo: "Limpien juntos las quebradas y los drenes",
+    alt: "Dos vecinos barren la basura de una quebrada y el agua vuelve a correr limpia",
+    porque: "Una quebrada tapada deja el agua en las calles y en las casas.",
+    hacer: ["Organicen jornadas de limpieza de quebradas y drenes con su municipalidad, antes del verano.", "Recojan inservibles que junten agua: llantas, tapas, baldes y botellas."],
+  },
+  {
+    id: "avisar", scene: "comunidad", titulo: "Avisa lo que ves",
+    alt: "Un vecino avisa desde su celular de unos criaderos y el puesto de salud recibe el reporte",
+    porque: "Los vecinos ven primero los criaderos de zancudos y a las personas con fiebre.",
+    hacer: ["Si ves criaderos de zancudos o personas con fiebre, avisa de forma anónima desde la página del ciudadano.", "Es una señal sin verificar: ayuda a la autoridad a decidir dónde mirar, no reemplaza ir al centro de salud."],
+    enlace: { href: "/ciudadano", texto: "Ir a «Ayuda a tu comunidad»" },
+  },
+];
+
+const autoridad: Paso[] = [
+  {
+    id: "vigilar", scene: "autoridad", titulo: "Mira qué distritos vigilar primero",
+    alt: "Una lupa recorre el mapa de distritos y encuentra el que tiene más riesgo",
+    porque: "Con pocos recursos, conviene empezar por donde el riesgo es mayor.",
+    hacer: ["Revisa el panel de priorización: distritos ordenados por probabilidad de brote en las próximas 4 semanas.", "Recuerda que hoy se estima con clima: sirve para priorizar la vigilancia, no como cifra exacta."],
+    enlace: { href: "/autoridad", texto: "Abrir el panel de autoridad" },
+  },
+  {
+    id: "stock", scene: "suministros", titulo: "Asegura los suministros",
+    alt: "Un camión lleva botiquines y camas al puesto de salud",
+    porque: "En una emergencia, las vías pueden cortarse y los establecimientos quedar aislados.",
+    hacer: [fl.autoridad.medio[1], fl.autoridad.alto[1]],
+    enlace: { href: "/impacto", texto: "Ver pruebas, camas y agua por distrito" },
+  },
+  {
+    id: "brigadas", scene: "plan", titulo: "Reparte las brigadas donde evitan más casos",
+    alt: "Un vehículo de brigada recorre los distritos y los pasa de rojo a verde",
+    porque: "Cada brigada rinde más si se coloca donde se esperan más casos por brigada.",
+    hacer: ["Con las brigadas que tengas, el plan de acción calcula el reparto con mayor beneficio.", "Los costos y la efectividad son supuestos de ejemplo: valídalos con la DIRESA."],
+    enlace: { href: "/plan", texto: "Abrir el plan de acción" },
+  },
+  {
+    id: "emergencia", scene: "cult_transporte", titulo: "Coordina las rutas y los establecimientos aislados",
+    alt: "Un huaico bloquea la carretera y un camión espera",
+    porque: "Un huaico o una inundación pueden cortar una carretera y aislar un establecimiento.",
+    hacer: [fl.autoridad.alto[0], fl.autoridad.alto[2]],
+  },
+];
+
+const semaforo = [
+  { nivel: "alto", scene: "riesgo_alto" as SceneName, titulo: "Rojo: actúa hoy", alt: "Semáforo en rojo con lluvia y zancudos alrededor de una casa", hacer: fl.ciudadano.alto },
+  { nivel: "medio", scene: "riesgo_medio" as SceneName, titulo: "Amarillo: prepárate", alt: "Semáforo en ámbar con poca lluvia y pocos zancudos", hacer: fl.ciudadano.medio },
+  { nivel: "bajo", scene: "riesgo_bajo" as SceneName, titulo: "Verde: sigue cuidándote", alt: "Semáforo en verde con sol y sin zancudos", hacer: fl.ciudadano.bajo },
+];
+---
+
+<Layout title="Cómo prepararnos" active="preparacion" wide description="Qué hacer ahora, en el verano y en el otoño de 2027 ante El Niño costero: pasos simples para tu casa, tu barrio y los establecimientos de salud.">
+  <section class="head">
+    <h1>Cómo prepararnos para El Niño</h1>
+    <p class="muted lead">Pasos cortos, con un dibujo animado para cada uno, para que cualquier persona sepa qué hacer en su casa, en su barrio y en su establecimiento de salud{mar != null ? `. El mar frente a Perú está hoy +${mar.toFixed(1).replace(".", ",")} °C sobre lo normal` : ""}.</p>
+  </section>
+
+  <PageGuide scene="preparacion"
+    question="Responde: ¿qué hago, y cuándo, para estar listo?"
+    alt="Una familia se prepara: tapa el balde de agua, arma su mochila de emergencia y se informa con el celular mientras suena la alerta"
+    steps={[
+      { icon: "calendar", title: "Mira los tres tiempos", text: "Ahora, verano y otoño: qué toca en cada uno.", target: "#tiempos" },
+      { icon: "home", title: "Prepara tu casa", text: "Diez pasos simples, cada uno con su dibujo.", target: "#casa" },
+      { icon: "users", title: "Prepara tu barrio", text: "Lo que se hace mejor entre vecinos.", target: "#barrio" },
+      { icon: "hospital", title: "Si trabajas en salud", text: "Vigilancia, suministros y brigadas.", target: "#autoridad" },
+    ]} />
+
+  <section id="tiempos" class="block">
+    <h2>El plan en tres tiempos</h2>
+    <p class="muted">Según lo que dicen los pronósticos de NOAA y el ENFEN, estos son los momentos que importan. <a href="/nino-2027">Ver el pronóstico completo</a>.</p>
+    <div class="tiempos">
+      {CALENDARIO.map((t, i) => (
+        <article class="card tiempo" data-reveal={i * 100}>
+          <Scene3D class="small" name={t.scene} alt={t.alt} />
+          <h3 class="inline-ico"><Fragment set:html={icon(t.icono, 20)} /> {t.cuando}</h3>
+          <p class="small">{t.que}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section id="casa" class="block">
+    <h2>En tu casa, paso a paso</h2>
+    <p class="muted">Empieza por el primero. Cada paso explica por qué importa y qué hacer.</p>
+    <div class="pasos">
+      {casa.map((p, i) => (
+        <article class="card paso" id={p.id}>
+          <header><span class="num">{i + 1}</span><h3>{p.titulo}</h3></header>
+          <div class="with-scene">
+            <Scene3D name={p.scene} alt={p.alt} />
+            <div>
+              <p class="porque"><strong>Por qué:</strong> {p.porque}</p>
+              <ul class="todo">{p.hacer.map((a: string) => <li><Fragment set:html={icon("checkCircle", 18)} /><span>{a}</span></li>)}</ul>
+              {p.alarma && <p class="small alarm"><Fragment set:html={icon("hospital", 16)} /> <strong>Acude al centro de salud si hay:</strong> {p.alarma.toLowerCase()}</p>}
+              {p.enlace && <a class="btn" href={p.enlace.href}>{p.enlace.texto} <Fragment set:html={icon("arrowRight", 16)} /></a>}
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section id="barrio" class="block">
+    <h2>En tu barrio, juntos</h2>
+    <div class="pasos">
+      {barrio.map((p, i) => (
+        <article class="card paso" id={p.id}>
+          <header><span class="num">{i + 1}</span><h3>{p.titulo}</h3></header>
+          <div class="with-scene">
+            <Scene3D name={p.scene} alt={p.alt} />
+            <div>
+              <p class="porque"><strong>Por qué:</strong> {p.porque}</p>
+              <ul class="todo">{p.hacer.map((a: string) => <li><Fragment set:html={icon("checkCircle", 18)} /><span>{a}</span></li>)}</ul>
+              {p.enlace && <a class="btn" href={p.enlace.href}>{p.enlace.texto} <Fragment set:html={icon("arrowRight", 16)} /></a>}
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section id="autoridad" class="block">
+    <h2>Para autoridades y establecimientos de salud</h2>
+    <div class="pasos">
+      {autoridad.map((p, i) => (
+        <article class="card paso" id={p.id}>
+          <header><span class="num">{i + 1}</span><h3>{p.titulo}</h3></header>
+          <div class="with-scene">
+            <Scene3D name={p.scene} alt={p.alt} />
+            <div>
+              <p class="porque"><strong>Por qué:</strong> {p.porque}</p>
+              <ul class="todo">{p.hacer.map((a: string) => <li><Fragment set:html={icon("checkCircle", 18)} /><span>{a}</span></li>)}</ul>
+              {p.enlace && <a class="btn primary" href={p.enlace.href}>{p.enlace.texto} <Fragment set:html={icon("arrowRight", 16)} /></a>}
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section id="semaforo" class="block">
+    <h2>Si llueve fuerte: qué hacer según el semáforo</h2>
+    <p class="muted">El semáforo de tu distrito está en la <a href="/ciudadano">página del ciudadano</a>. Esto es lo que toca en cada color.</p>
+    <div class="semaforo">
+      {semaforo.map((s) => (
+        <article class={`card nivel lvl-border-${s.nivel}`}>
+          <Scene3D class="small" name={s.scene} alt={s.alt} />
+          <h3>{s.titulo}</h3>
+          <ul class="todo">{s.hacer.map((a: string) => <li><Fragment set:html={icon("checkCircle", 18)} /><span>{a}</span></li>)}</ul>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <p class="notice small">
+    <strong>Importante.</strong> Este sitio apoya la decisión y no reemplaza los comunicados oficiales del ENFEN, el Senamhi, Defensa Civil ni el Minsa. Si las autoridades indican evacuar, hazlo de inmediato. Si tienes síntomas, acude a tu centro de salud.
+  </p>
+</Layout>
+
+<style>
+  .head { padding: 8px 0 14px; }
+  .lead { font-size: 1.05rem; max-width: 860px; }
+  .block { margin: 28px 0; }
+  .block h2 { margin: 0 0 4px; }
+  .tiempos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+  .tiempo { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 16px; }
+  .tiempo h3, .tiempo p { margin: 0; }
+  .pasos { display: grid; gap: 14px; margin-top: 12px; }
+  .paso { padding: 14px 18px 18px; scroll-margin-top: 80px; }
+  .paso header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .paso h3 { margin: 0; font-size: 1.15rem; }
+  .num { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font-weight: 800; }
+  .paso .with-scene { margin-bottom: 0; align-items: start; }
+  .porque { margin: 0 0 6px; }
+  .todo { list-style: none; padding: 0; margin: 8px 0; }
+  .todo li { padding: 7px 0; display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--border); }
+  .todo li :global(svg) { color: var(--good-ink); flex-shrink: 0; margin-top: 2px; }
+  .alarm { background: var(--surface-2); padding: 8px 10px; border-radius: 8px; }
+  .alarm :global(svg) { color: var(--critical-ink); }
+  .paso .btn { margin-top: 6px; }
+  .semaforo { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin-top: 12px; }
+  .nivel { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 16px; border-width: 2px; }
+  .nivel h3 { margin: 0; }
+  .notice { margin-top: 8px; }
+</style>
