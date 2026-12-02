@@ -9,13 +9,17 @@ FRAMES="${FRAMES:-$(mktemp -d)}"
 OUT=public/media
 mkdir -p "$OUT" "$FRAMES"
 SCENES=("$@")
-[ ${#SCENES[@]} -gt 0 ] || SCENES=(hero ciudadano autoridad plan impacto nino2027 modelo)
+[ ${#SCENES[@]} -gt 0 ] || SCENES=(hero ciudadano autoridad plan impacto nino2027 modelo riesgo_alto riesgo_medio riesgo_bajo casos accion simulador lluvias establecimientos analisis)
 
 for s in "${SCENES[@]}"; do
   rm -f "$FRAMES/$s"_*.png
   "$BLENDER" -b --factory-startup --python-exit-code 1 -P blender/escenas.py -- "$s" "$FRAMES" >"$FRAMES/$s.log" 2>&1 \
     || { tail -30 "$FRAMES/$s.log"; exit 1; }
-  if [ "$s" = hero ]; then W=1280; H=800; POSTER=170; else W=800; H=600; POSTER=60; fi
+  case "$s" in
+    hero) W=1280; H=800; POSTER=170 ;;
+    riesgo_*|casos|accion) W=600; H=400; POSTER=48 ;;
+    *) W=800; H=600; POSTER=60 ;;
+  esac
   # Los cuadros salen con fondo transparente: aquí se les pone el cielo (degradado de arriba hacia abajo)
   SKY="gradients=s=${W}x${H}:c0=0xbfdcff:c1=0xf3f9ff:x0=0:y0=0:x1=0:y1=${H}:r=24:speed=0.00001"
   COMP="[0:v][1:v]overlay=shortest=1:format=auto,format=yuv420p"

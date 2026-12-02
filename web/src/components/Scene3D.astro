@@ -1,53 +1,20 @@
 ---
-// Animación 3D (renderizada con Blender, ver web/blender/). Se reproduce solo cuando está en pantalla;
-// con «menos movimiento» activado se muestra la imagen fija y la persona decide si la reproduce.
-import { icon } from "../lib/icons";
+// Animación 3D (renderizada con Blender, ver web/blender/). Los estilos están en global.css y la lógica en lib/scene.ts.
+import { sceneHtml, type SceneName } from "../lib/scene";
 
 interface Props {
-  name: "hero" | "ciudadano" | "autoridad" | "plan" | "impacto" | "nino2027" | "modelo";
+  name: SceneName;
   /** Qué se ve, para quien no puede verlo. */
   alt: string;
   eager?: boolean;
+  class?: string;
 }
-const { name, alt, eager = false } = Astro.props;
-const [w, h] = name === "hero" ? [1280, 800] : [800, 600];
+const { name, alt, eager = false, class: cls = "" } = Astro.props;
 ---
 
-<div class="scene3d" data-scene={name} style={`aspect-ratio:${w}/${h}`}>
-  <video muted loop playsinline preload={eager ? "auto" : "none"} poster={`/media/${name}.webp`} width={w} height={h} aria-label={alt} role="img">
-    <source src={`/media/${name}.webm`} type="video/webm" />
-    <source src={`/media/${name}.mp4`} type="video/mp4" />
-  </video>
-  <button type="button" class="scene-btn no-print" aria-pressed="false" aria-label="Pausar la animación" title="Pausar o reproducir">
-    <span class="i-pause" aria-hidden="true"></span>
-    <span class="i-play" aria-hidden="true"><Fragment set:html={icon("arrowRight", 16)} /></span>
-  </button>
-  <slot />
-</div>
+<Fragment set:html={sceneHtml(name, alt, cls, eager)} />
 
 <script>
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
-  document.querySelectorAll<HTMLElement>(".scene3d").forEach((box) => {
-    const video = box.querySelector("video")!, btn = box.querySelector<HTMLButtonElement>(".scene-btn")!;
-    let wanted = !still.matches, visible = false;
-    const sync = () => {
-      if (wanted && visible) video.play().catch(() => {});
-      else video.pause();
-      box.classList.toggle("paused", !wanted);
-      btn.setAttribute("aria-pressed", String(!wanted));
-      btn.setAttribute("aria-label", wanted ? "Pausar la animación" : "Reproducir la animación");
-    };
-    btn.addEventListener("click", () => { wanted = !wanted; sync(); });
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); }, { threshold: 0.15 }).observe(box);
-  });
+  import { initScenes } from "../lib/scene";
+  initScenes();
 </script>
-
-<style>
-  .scene3d { position: relative; width: 100%; border-radius: var(--radius-lg); overflow: hidden; background: #dcebff; box-shadow: var(--shadow-hover); }
-  .scene3d video { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .scene-btn { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; background: rgba(255, 255, 255, 0.85); color: #1c3f72; opacity: 0.75; }
-  .scene-btn:hover, .scene-btn:focus-visible { opacity: 1; }
-  .i-pause { width: 10px; height: 12px; border-left: 3px solid currentColor; border-right: 3px solid currentColor; }
-  .i-play, .scene3d.paused .i-pause { display: none; }
-  .scene3d.paused .i-play { display: grid; }
-</style>

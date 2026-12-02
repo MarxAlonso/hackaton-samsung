@@ -347,11 +347,12 @@ class Rain:
             o = sphere((x, y, top), 0.045, m, scale=(0.8, 0.8, 2.4), seg=10)
             self.drops.append((o, rnd.random(), rnd.choice((3, 4))))
 
-    def update(self, t):
-        for o, ph, speed in self.drops:
+    def update(self, t, intensity=1.0):
+        shown = len(self.drops) * intensity
+        for idx, (o, ph, speed) in enumerate(self.drops):
             k = (ph + t * speed) % 1.0
             o.location.z = self.top + (self.bottom - self.top) * k
-            s = min(1.0, k * 6, (1 - k) * 6)
+            s = min(1.0, k * 6, (1 - k) * 6) * (1.0 if idx < shown else 0.0)
             o.scale = (0.8 * s, 0.8 * s, 2.4 * s)
 
 
@@ -431,13 +432,16 @@ def sway(crown_phase, t):
     crown.rotation_euler = (0.05 * math.sin(TAU * (t * 2 + ph)), 0.07 * math.sin(TAU * (t + ph)), 0.08 * math.sin(TAU * (t + ph)))
 
 
+LAST_WATER = [None]  # el agua del último balde creado (la escena del simulador la sube y la baja)
+
+
 def bucket(loc, s=1.0, color="#2f7fd0", parent=None):
     n = empty(loc, parent)
     n.scale = (s, s, s)
     cyl((0, 0, 0.3), 0.27, 0.6, mat(color, 0.4), n, r2=0.36, cap=False, bevel=0)
     cyl((0, 0, 0.04), 0.27, 0.06, mat(color, 0.4), n)
     torus((0, 0, 0.6), 0.36, 0.035, mat("#d9ecff", 0.3), n)
-    cyl((0, 0, 0.5), 0.33, 0.02, mat("#59c3ff", 0.05, emit=0.3), n, bevel=0)
+    LAST_WATER[0] = cyl((0, 0, 0.5), 0.33, 0.02, mat("#59c3ff", 0.05, emit=0.3), n, bevel=0)
     return n
 
 
@@ -946,6 +950,311 @@ def scene_modelo():
     return ((0.0, -0.1, 1.1), 7.6, 24, -6), update
 
 
+
+# ---------------------------------------------------------------- escenas de las secciones del panel
+
+
+def sun(loc, s=1.0):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    sphere((0, 0, 0), 0.45, mat("#ffb81f", 0.4, emit=1.3), n)
+    rays = empty((0, 0, 0), n)
+    for k in range(10):
+        a = TAU * k / 10
+        tube([(0.62 * math.cos(a), 0, 0.62 * math.sin(a)), (0.84 * math.cos(a), 0, 0.84 * math.sin(a))], 0.045, mat("#ffb81f", 0.4, emit=1.0), rays)
+    return n, rays
+
+
+def magnifier(s=1.0):
+    lens = empty()
+    lens.scale = (s, s, s)
+    torus((0, 0, 0), 0.62, 0.075, mat("#1c3f72", 0.3, metal=0.4), lens, rot=(math.pi / 2, 0, 0))
+    cyl((0, 0, 0), 0.6, 0.02, mat("#cfeaff", 0.03, alpha=0.22, emit=0.2), lens, rot=(math.pi / 2, 0, 0), bevel=0)
+    tube([(0.44, 0, -0.44), (0.95, 0, -0.95)], 0.1, mat("#1c3f72", 0.4), lens)
+    return lens
+
+
+def make_riesgo(level):
+    """Semáforo con la luz del nivel y un entorno que cambia: más zancudos y lluvia cuanto más alto el riesgo."""
+    def build():
+        island(5.0, 3.1, center=(0.1, 0))
+        cyl((-1.55, 0.2, 0.5), 0.08, 1.0, mat("#33415c"))
+        box((-1.55, 0.2, 1.72), (0.74, 0.44, 1.55), mat("#252f45", 0.5), bevel=0.18)
+        lights = []
+        for z, col, nm in ((2.25, "#ff3b30", "r"), (1.72, "#ffb81f", "a"), (1.19, "#18c25a", "v")):
+            m = mat(col, 0.25, emit=0.1, name=f"semaforo{level}{nm}")
+            sphere((-1.55, -0.03, z), 0.2, m, scale=(1, 0.45, 1))
+            lights.append(m)
+        k = {"alto": 0, "medio": 1, "bajo": 2}[level]
+        lamp_z = (2.25, 1.72, 1.19)[k]
+        ring = Pulse((-1.55, -0.06, lamp_z), 0.42, color=("#ff3b30", "#ffb81f", "#18c25a")[k], rot=(math.pi / 2, 0, 0), thick=0.022)
+        house((0.35, 0.95, 0), 0.9)
+        bucket((0.95, -0.55, 0), 1.0)
+        tire((1.85, 0.05, 0), 0.8)
+        bugs = [Mosquito(1.0 - 0.12 * i) for i in range({"alto": 4, "medio": 2, "bajo": 0}[level])]
+        cloud = rain = star = None
+        if level == "alto":
+            cloud, rain = Cloud((0.6, 0.7, 3.0), 0.85, "#aebbd2"), Rain((0.6, 0.55), 1.0, 0.6, 2.55, 0.1, n=46)
+        elif level == "medio":
+            cloud, rain = Cloud((0.6, 0.7, 3.0), 0.8, "#e7eefb"), Rain((0.6, 0.55), 0.8, 0.5, 2.55, 0.1, n=46)
+        else:
+            star = sun((1.2, 0.5, 3.0), 1.0)
+        p = palm((-2.15, -1.0, 0), 0.8)
+
+        def update(t):
+            for i, m in enumerate(lights):
+                emit_strength(m, (2.3 + 1.0 * math.sin(TAU * t * 6)) if i == k else 0.04)
+            ring.update(t, 3, 0.9)
+            a = TAU * t
+            for i, b in enumerate(bugs):
+                b.update(t + i * 0.23, (0.95 + 0.55 * math.cos(a * 2 + i * 2.1), -0.55 + 0.4 * math.sin(a * 2 + i * 2.1), 1.1 + 0.25 * i + 0.12 * math.sin(a * 4 + i)), math.pi - 0.4 + math.sin(a * 2 + i) * 0.5)
+            if cloud:
+                cloud.update(t)
+                rain.update(t, 1.0 if level == "alto" else 0.4)
+            if star:
+                star[1].rotation_euler.y = TAU * t / 3
+                star[0].scale = (1 + 0.08 * math.sin(TAU * t * 2),) * 3
+            sway(p, t)
+
+        return ((0.1, -0.05, 1.5), 7.0, 24, -6), update
+    return build
+
+
+def scene_casos():
+    """Camas que se van ocupando: cuántos casos podrían aparecer."""
+    island(5.4, 3.0, top="#dfe9f7", side="#8ea6c9")
+    health_post((0, 1.05, 0), 0.8)
+    beds = []
+    for i in range(5):
+        n = empty((-1.95 + i * 0.98, -0.45, 0))
+        n.scale = (0.72, 0.72, 0.72)
+        box((0, 0, 0.32), (1.15, 0.6, 0.14), mat("#4a6fa8"), n)
+        box((0.03, 0, 0.47), (1.08, 0.56, 0.2), mat("#ffffff", 0.8), n, bevel=0.09)
+        box((-0.36, 0, 0.64), (0.3, 0.42, 0.14), mat("#9fd4ff", 0.8), n, bevel=0.07)
+        box((-0.6, 0, 0.55), (0.1, 0.62, 0.6), mat("#4a6fa8"), n)
+        for x in (-0.5, 0.5):
+            for y in (-0.22, 0.22):
+                cyl((x, y, 0.15), 0.04, 0.3, mat("#33415c"), n)
+        pt = empty((0, 0, 0), n)
+        sphere((-0.34, 0, 0.8), 0.17, mat("#d99a6c", 0.7), pt)
+        box((0.15, 0, 0.66), (0.78, 0.5, 0.17), mat(["#e5362f", "#ff8a4c", "#ffb81f", "#e5362f", "#ff8a4c"][i], 0.7), pt, bevel=0.07)
+        beds.append(pt)
+    alert = Pulse((0, 1.05, 1.7), 0.5, rot=(math.pi / 2, 0, 0), thick=0.025)
+    bell_n = bell((0, 1.05, 1.75), 0.55)
+
+    def update(t):
+        for i, pt in enumerate(beds):
+            g = smooth01((t - 0.06 - i * 0.14) / 0.1) * (1 - smooth01((t - 0.9) / 0.08))
+            s = max(g * (1 + 0.25 * math.sin(math.pi * min(1, max(0, (t - 0.06 - i * 0.14) / 0.1)))), 0.001)
+            pt.scale = (s, s, s)
+        alert.update(t, 3, 0.3 + 0.7 * smooth01((t - 0.5) / 0.3))
+        bell_n.rotation_euler.y = 0.3 * math.sin(TAU * t * 10) * smooth01((t - 0.5) / 0.3)
+
+    return ((0, 0.0, 0.85), 6.0, 27, 0), update
+
+
+def scene_accion():
+    """Fumigación y recojo de inservibles: se eliminan los criaderos."""
+    island(5.2, 3.2, top="#cfe6b8")
+    house((1.45, 0.95, 0), 1.1)
+    bucket((0.55, -0.6, 0), 1.0)
+    tire((1.9, -0.45, 0), 0.9)
+    pn, arm = person((-1.8, -0.55, 0), 1.2, "#12a34a")
+    pn.rotation_euler.z = math.pi / 2
+    cyl((-0.28, 0.15, 0.85), 0.15, 0.55, mat("#ff9a1f", 0.4), pn)
+    tube([(-0.2, 0.1, 1.0), (0.1, -0.35, 0.95), (0.25, -0.55, 0.85)], 0.03, mat("#33415c"), pn)
+    mist = []
+    mat_mist = mat("#c9f5df", 0.2, emit=0.6, alpha=0.55, name="niebla")
+    for k in range(14):
+        mist.append((sphere((0, 0, 0), 0.12, mat("#c9f5df", 0.2, emit=0.6, alpha=0.5, name=f"niebla{k}"), seg=12), k / 14))
+    bug = Mosquito(1.0)
+    ok = check((0.55, -0.7, 1.7), 0.8)
+    p = palm((-2.45, 1.1, 0), 0.8)
+    src, dst = Vector((-1.15, -0.62, 1.0)), Vector((0.6, -0.6, 0.55))
+
+    def update(t):
+        arm.rotation_euler.y = -0.2 + 0.1 * math.sin(TAU * t * 8)
+        for o, ph in mist:
+            k = (ph + t * 2) % 1.0
+            pos = src.lerp(dst, k)
+            pos.z += 0.12 * math.sin(math.pi * k) + 0.05 * math.sin(TAU * (k * 3 + ph))
+            o.location = pos
+            s = (0.35 + 1.9 * k) * min(1.0, k * 6)
+            o.scale = (s, s, s)
+            glow_alpha(o.data.materials[0], 0.6 * (1 - k) ** 1.2)
+        gone = smooth01((t - 0.4) / 0.14) * (1 - smooth01((t - 0.9) / 0.08))
+        a = TAU * t
+        bug.update(t, (0.6 + 0.5 * math.cos(a * 2) + 0.6 * gone, -0.6 + 0.35 * math.sin(a * 2), 1.2 + 0.15 * math.sin(a * 4) + 1.2 * gone), math.pi - 0.4 + math.sin(a * 2) * 0.5)
+        bug.n.scale = (max(1 - 0.95 * gone, 0.001),) * 3
+        v = gone * smooth01((t - 0.6) / 0.1)
+        ok.scale = (max(0.8 * v * (1 + 0.2 * math.sin(math.pi * v)), 0.001),) * 3
+        sway(p, t)
+
+    return ((0, -0.05, 1.05), 6.6, 24, -10), update
+
+
+def scene_simulador():
+    """Dos perillas (lluvia y temperatura) mueven la nube, el termómetro, el agua del balde y los zancudos."""
+    island(5.8, 3.6, top="#dcefc4", side="#8fb877")
+    house((-0.4, 1.0, 0), 1.0)
+    bucket((0.55, -0.35, 0), 1.2)
+    water = LAST_WATER[0]
+    thermo = Thermo((2.1, 0.2, 0), 1.7)
+    cloud = Cloud((-0.4, 0.9, 3.2), 0.9, "#c2cde0")
+    rain = Rain((-0.4, 0.6), 1.0, 0.6, 2.7, 0.15, n=50)
+    bugs = [Mosquito(1.0), Mosquito(0.85), Mosquito(0.75)]
+    dials = []
+    for x, col in ((-1.7, "#2f8fd8"), (-0.85, "#eb6834")):
+        n = empty((x, -1.3, 0.12))
+        cyl((0, 0, 0), 0.34, 0.2, mat("#33415c", 0.4), n)
+        cyl((0, 0, 0.12), 0.27, 0.06, mat("#eef3fb", 0.4), n, bevel=0.01)
+        ind = empty((0, 0, 0.16), n)
+        box((0.0, 0.12, 0.0), (0.05, 0.26, 0.04), mat(col, 0.3, emit=0.5), ind, bevel=0.01)
+        dials.append(ind)
+
+    def update(t):
+        rainy = 0.5 - 0.5 * math.cos(TAU * t)
+        warm = 0.5 - 0.5 * math.cos(TAU * (t - 0.18))
+        cloud.update(t)
+        rain.update(t, rainy)
+        thermo.set(0.15 + 0.8 * warm)
+        water.location.z = 0.22 + 0.28 * rainy
+        water.scale = (0.78 + 0.22 * rainy, 0.78 + 0.22 * rainy, 1)
+        dials[0].rotation_euler.z = math.radians(120 - 240 * rainy)
+        dials[1].rotation_euler.z = math.radians(120 - 240 * warm)
+        a = TAU * t
+        for i, b in enumerate(bugs):
+            vis = smooth01((rainy * 0.6 + warm * 0.4 - 0.25 * i - 0.1) / 0.25)
+            b.update(t + i * 0.3, (0.55 + 0.6 * math.cos(a * 2 + i * 2.1), -0.35 + 0.4 * math.sin(a * 2 + i * 2.1), 1.3 + 0.2 * i + 0.1 * math.sin(a * 4)), math.pi - 0.4 + math.sin(a * 2 + i) * 0.5)
+            b.n.scale = (max(vis, 0.001),) * 3
+
+    return ((0.1, -0.1, 1.35), 7.2, 26, -6), update
+
+
+def scene_lluvias():
+    """Lluvia fuerte: el río sube por la escala hasta el nivel de alerta."""
+    island(6.6, 4.2, top="#dcefc4", side="#8fb877")
+    brown = mat("#a9855e", 0.9)
+    box((0, -0.35, 0.25), (6.2, 0.14, 0.5), brown, bevel=0.04)
+    box((0, -1.55, 0.25), (6.2, 0.14, 0.5), brown, bevel=0.04)
+    river = box((0, -0.95, -0.4), (6.1, 1.06, 1.0), mat("#2f8fd8", 0.15, name="rio"), bevel=0.02)
+    house((-1.9, 1.05, 0), 0.95)
+    house((0.4, 1.15, 0), 0.85, "#bfe0ff", "#1c5cab")
+    for x in (-1.2, -0.95, -0.7):
+        sphere((x, 0.2, 0.1), 0.17, mat("#e9dcc0", 0.95), scale=(1.5, 0.8, 0.7))
+    # escala de nivel: verde, ámbar y rojo
+    post = empty((2.55, -0.3, 0))
+    for z0, z1, col in ((0.0, 0.3, "#18c25a"), (0.3, 0.55, "#ffb81f"), (0.55, 0.95, "#e5362f")):
+        box((0, 0, (z0 + z1) / 2 + 0.03), (0.22, 0.1, z1 - z0), mat(col, 0.5, emit=0.2), post, bevel=0.02)
+    mark = sphere((0.2, -0.08, 0.2), 0.1, mat("#ffffff", 0.3, emit=1.0), post)
+    lamp_m = mat("#18c25a", 0.2, emit=1.0, name="lampara_rio")
+    cyl((2.55, 0.15, 1.3), 0.12, 0.28, lamp_m)
+    cyl((2.55, 0.15, 0.65), 0.04, 1.3, mat("#33415c"))
+    alert = Pulse((2.55, 0.15, 1.3), 0.5, color="#ff3b30", n=2, rot=(math.pi / 2, 0, 0), thick=0.02)
+    cloud = Cloud((-0.2, 0.3, 3.3), 1.15, "#8f9db8")
+    rain = Rain((-0.2, -0.5), 2.2, 1.2, 2.9, 0.5, n=60)
+    p = palm((-3.0, -1.7, 0), 0.8)
+    low, mid, high = hexc("#18c25a"), hexc("#ffb81f"), hexc("#e5362f")
+
+    def update(t):
+        lvl = 0.2 + 0.58 * smooth01((t - 0.08) / 0.5) * (1 - smooth01((t - 0.82) / 0.16))
+        river.scale.z = lvl + 0.4
+        river.location.z = -0.4 + (lvl + 0.4) / 2
+        mark.location.z = lvl + 0.03
+        cloud.update(t)
+        rain.update(t, 1.0)
+        c = low if lvl < 0.3 else mid if lvl < 0.55 else high
+        b = lamp_m.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value = c
+        b.inputs["Emission Color"].default_value = c
+        emit_strength(lamp_m, 1.0 + 1.5 * (0.5 + 0.5 * math.sin(TAU * t * 8)) * (1 if lvl >= 0.55 else 0.2))
+        alert.update(t, 4, 1.0 if lvl >= 0.55 else 0.0)
+        sway(p, t)
+
+    return ((0.0, -0.1, 1.05), 7.2, 26, 0), update
+
+
+def scene_establecimientos():
+    """Postas con barras de casos: la lupa señala dónde se concentra la atención."""
+    island(6.4, 4.0, top="#dcefc4", side="#8fb877")
+    tube([(-2.7, -1.3, 0.03), (-1.2, -0.2, 0.03), (0.4, 0.2, 0.03), (2.6, -0.6, 0.03)], 0.07, mat("#f6efdb", 0.9))
+    spots = [(-2.3, 0.7, 0.55), (-1.1, -1.0, 0.95), (0.1, 0.9, 0.4), (1.2, -0.9, 1.75), (2.3, 0.6, 0.75), (-0.2, -1.35, 0.5)]
+    bars = []
+    for i, (x, y, h) in enumerate(spots):
+        health_post((x, y, 0), 0.4)
+        hot = i == 3
+        o = box((x + 0.55, y - 0.1, h / 2), (0.26, 0.26, h), mat("#e5362f" if hot else "#2a78d6", 0.4, emit=0.15, name=f"barra{i}{hot}"), bevel=0.05)
+        bars.append((o, h))
+    hot_x, hot_y = spots[3][0] + 0.55, spots[3][1] - 0.1
+    alert = Pulse((spots[3][0], spots[3][1], 0.06), 0.8)
+    lens = magnifier(0.95)
+    tour = [Vector((-1.6, 0.2, 1.1)), Vector((-0.2, -0.3, 1.1)), Vector((hot_x - 0.2, hot_y + 0.1, 2.0))]
+
+    def update(t):
+        for i, (o, h) in enumerate(bars):
+            g = smooth01((t - 0.05 - i * 0.07) / 0.2) * (1 - smooth01((t - 0.92) / 0.07))
+            s = max(g, 0.001)
+            o.scale.z = s
+            o.location.z = h * s / 2
+        if t < 0.3:
+            pos = tour[0].lerp(tour[1], smooth01(t / 0.3))
+        elif t < 0.55:
+            pos = tour[1].lerp(tour[2], smooth01((t - 0.3) / 0.25))
+        elif t < 0.85:
+            pos = tour[2]
+        else:
+            pos = tour[2].lerp(tour[0], smooth01((t - 0.85) / 0.15))
+        lens.location = pos + Vector((0, 0, 0.05 * math.sin(TAU * t * 4)))
+        found = smooth01((t - 0.5) / 0.1) * (1 - smooth01((t - 0.86) / 0.1))
+        alert.update(t, 4, 0.2 + 0.8 * found)
+
+    return ((0.0, -0.1, 0.9), 7.0, 32, 0), update
+
+
+def scene_analisis():
+    """Serie semanal que crece, umbral de brote y barras de pronóstico que se abren."""
+    island(6.6, 2.9, top="#dbe6f7", side="#8ea6c9", center=(0, 0.45))
+    box((0, 1.15, 1.6), (5.6, 0.14, 2.9), mat("#ffffff", 0.6), bevel=0.08)
+    box((0, 1.06, 0.38), (5.2, 0.05, 0.05), mat("#c4d3e8"), bevel=0.01)
+    box((-2.62, 1.06, 1.4), (0.05, 0.05, 2.1), mat("#c4d3e8"), bevel=0.01)
+    base = 0.4
+    thr = box((0, 0.98, base + 0.9), (5.0, 0.04, 0.045), mat("#e5362f", 0.4, emit=0.5), bevel=0.01)
+    n_obs, n_fc = 12, 4
+    bars = []
+    for i in range(n_obs + n_fc):
+        x = -2.3 + i * 0.31
+        h = 0.12 + 1.75 * math.exp(-((i - 8.5) ** 2) / 9.0) + 0.05 * math.sin(i * 2.1)
+        fc = i >= n_obs
+        hot = h > 0.9 and not fc
+        m = mat("#7fb6ee" if fc else ("#eb6834" if hot else "#2a78d6"), 0.4, emit=0.1, alpha=0.7 if fc else 1.0, name=f"serie{i}")
+        o = box((x, 0.9, base + h / 2), (0.22, 0.22, h), m, bevel=0.04)
+        cap = None
+        if fc:
+            cap = tube([(x, 0.78, base + h * 0.6), (x, 0.78, base + h * 1.4)], 0.025, mat("#1c3f72"))
+        bars.append((o, h, fc, cap))
+    lens = magnifier(0.9)
+    alert = Pulse((-2.3 + (n_obs + 1.5) * 0.31, 0.7, base + 0.2), 0.55, color="#2a78d6", n=2, rot=(math.pi / 2, 0, 0), thick=0.02)
+
+    def update(t):
+        for i, (o, h, fc, cap) in enumerate(bars):
+            start = 0.04 + i * 0.04 if not fc else 0.55 + (i - n_obs) * 0.05
+            g = smooth01((t - start) / 0.14) * (1 - smooth01((t - 0.92) / 0.07))
+            s = max(g, 0.001)
+            o.scale.z = s
+            o.location.z = base + h * s / 2
+            if cap:
+                cap.scale = (1, 1, 1) if g > 0.9 else (0.0001, 0.0001, 0.0001)
+        x0 = -2.3 + (min(t, 0.62) / 0.62) * (n_obs - 1) * 0.31
+        if t > 0.62:
+            x0 = -2.3 + (n_obs - 1) * 0.31 + smooth01((t - 0.62) / 0.15) * 1.4
+        if t > 0.88:
+            x0 = -2.3 + (n_obs + 0.5) * 0.31 - smooth01((t - 0.88) / 0.12) * 4.0
+        lens.location = (x0, 0.45, 2.45 + 0.05 * math.sin(TAU * t * 4))
+        alert.update(t, 3, smooth01((t - 0.7) / 0.1) * (1 - smooth01((t - 0.9) / 0.08)))
+
+    return ((0.0, 0.3, 1.45), 6.8, 18, 0), update
+
+
 SCENES = {
     # nombre: (constructor, ancho, alto, cuadros a 24 fps)
     "hero": (scene_hero, 1280, 800, 192),
@@ -955,6 +1264,16 @@ SCENES = {
     "impacto": (scene_impacto, 800, 600, 120),
     "nino2027": (scene_nino2027, 800, 600, 120),
     "modelo": (scene_modelo, 800, 600, 96),
+    # secciones del panel de autoridad
+    "riesgo_alto": (make_riesgo("alto"), 600, 400, 96),
+    "riesgo_medio": (make_riesgo("medio"), 600, 400, 96),
+    "riesgo_bajo": (make_riesgo("bajo"), 600, 400, 96),
+    "casos": (scene_casos, 600, 400, 96),
+    "accion": (scene_accion, 600, 400, 96),
+    "simulador": (scene_simulador, 800, 600, 120),
+    "lluvias": (scene_lluvias, 800, 600, 120),
+    "establecimientos": (scene_establecimientos, 800, 600, 120),
+    "analisis": (scene_analisis, 800, 600, 120),
 }
 
 

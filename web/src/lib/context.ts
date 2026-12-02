@@ -2,6 +2,7 @@
 import { fmt } from "./data";
 import { icon } from "./icons";
 import { acc, accSummary, helpBtn } from "./ui";
+import { sceneHtml, initScenes } from "./scene";
 
 export interface Establecimientos {
   meta: { fuente: string; desde_semana_epi: string; hasta_semana_epi: string; hasta: string; nota: string };
@@ -81,7 +82,7 @@ export async function renderDistrictExtras(el: HTMLElement, districtId: string) 
       icon: "hospital",
       ayuda: "establecimientos",
       summary: `${fmt(e.casos_ultimas_8_semanas)} casos notificados en 8 semanas · ${e.establecimientos_que_notifican} establecimientos · ${arrow} frente a las 8 anteriores · mayor carga: ${e.top[0].nombre}`,
-      body: `<p class="small muted">Casos de dengue notificados por establecimiento en las últimas 8 semanas (${estab!.meta.desde_semana_epi.replace("-SE", " SE ")} a ${estab!.meta.hasta_semana_epi.replace("-SE", " SE ")}, hasta el ${new Date(estab!.meta.hasta + "T12:00:00").toLocaleDateString("es-PE", { day: "numeric", month: "short" })}): ${fmt(e.casos_ultimas_8_semanas)} casos en ${e.establecimientos_que_notifican} establecimientos; frente a las 8 semanas previas ${arrow} (${fmt(e.casos_8_semanas_previas)}).</p>
+      body: `<div class="with-scene">${sceneHtml("establecimientos", "Postas de salud con barras de casos y una lupa que señala la de mayor carga")}<p class="small muted">Casos de dengue notificados por establecimiento en las últimas 8 semanas (${estab!.meta.desde_semana_epi.replace("-SE", " SE ")} a ${estab!.meta.hasta_semana_epi.replace("-SE", " SE ")}, hasta el ${new Date(estab!.meta.hasta + "T12:00:00").toLocaleDateString("es-PE", { day: "numeric", month: "short" })}): ${fmt(e.casos_ultimas_8_semanas)} casos en ${e.establecimientos_que_notifican} establecimientos; frente a las 8 semanas previas ${arrow} (${fmt(e.casos_8_semanas_previas)}).</p></div>
       <ol class="estab">${e.top.map((t) => {
         const d = t.casos - t.casos_previas;
         return `<li><span class="estab-name">${t.nombre}</span>
@@ -96,4 +97,5 @@ export async function renderDistrictExtras(el: HTMLElement, districtId: string) 
     html += `<p class="data-note">${icon("users", 18)}<span><strong>Reportes ciudadanos (sin verificar), últimas 2 semanas:</strong> ${rep.criaderos} sobre criaderos de zancudos y ${rep.fiebre} sobre personas con fiebre. Son avisos anónimos de vecinos; hay que confirmarlos en campo y no alimentan el modelo.</span></p>`;
   }
   el.innerHTML = html;
+  initScenes(el);
 }

@@ -4,6 +4,7 @@ import PageGuide from "../components/PageGuide.astro";
 import { icon } from "../lib/icons";
 import { accSummary } from "../lib/ui";
 import Help from "../components/Help.astro";
+import Scene3D from "../components/Scene3D.astro";
 ---
 
 <Layout title="Panel de autoridad" active="autoridad" wide description="Priorización de distritos por riesgo de brote de dengue y enfermedades asociadas a El Niño.">
@@ -73,7 +74,7 @@ import Help from "../components/Help.astro";
     <Fragment set:html={accSummary({ title: '<span>Análisis de <span id="an-name">—</span></span>', summary: "Historia y pronóstico, mapa de calor, comparar temporadas y comparar distritos", icon: "chart", ayuda: "historia" })} />
     <div class="acc-body">
     <div class="analysis-head">
-      <p class="small muted">Gráficos del distrito que elegiste arriba.</p>
+      <div class="with-scene analysis-intro"><Scene3D name="analisis" alt="Barras semanales de casos que crecen sobre el umbral de brote y barras de pronóstico, mientras una lupa recorre el gráfico" /><p class="small muted">Gráficos del distrito que elegiste arriba: la historia de casos, el pronóstico a 4 semanas, el mapa de calor y la comparación entre temporadas y distritos.</p></div>
     <div class="controls">
         <button class="btn primary chart-ai" id="chart-ai" type="button"><Fragment set:html={icon("sparkles", 16)} /> Explicar este gráfico con IA</button>
         <label>Ventana
@@ -134,6 +135,7 @@ import Help from "../components/Help.astro";
   import { renderOfficialContext, renderDistrictExtras } from "../lib/context";
   import { acc, helpBtn } from "../lib/ui";
   import { explain } from "../lib/explain";
+  import { sceneHtml, initScenes } from "../lib/scene";
 
   type ScenarioKey = "actual" | "2023" | "2017";
   const params = new URLSearchParams(location.search);
@@ -276,29 +278,49 @@ import Help from "../components/Help.astro";
     }).join("");
   }
 
+  /** Actualiza el resumen sin recrear las animaciones (el simulador lo llama al mover los controles). */
+  function patchHeadline(html: string) {
+    const box = $("#headline");
+    const next = document.createElement("div");
+    next.innerHTML = html;
+    const olds = box.querySelectorAll<HTMLElement>(".plain > li"), news = next.querySelectorAll<HTMLElement>(".plain > li");
+    if (olds.length !== news.length) { box.innerHTML = html; initScenes(box); return; }
+    box.querySelector(".plain")!.classList.remove("first");
+    news.forEach((li, i) => {
+      const o = olds[i].querySelector<HTMLElement>(".scene3d"), n = li.querySelector<HTMLElement>(".scene3d");
+      if (o && n && o.dataset.scene === n.dataset.scene) n.replaceWith(o);
+      olds[i].replaceWith(li);
+    });
+    initScenes(box);
+  }
+
   const actionsFor = (nivel: Nivel, recursos: { pruebas: number; camas: number }) =>
     app.contenido.autoridad.dengue[nivel].map((a) => `<li>${fillTemplate(a, recursos)}</li>`).join("");
 
   /** El resumen en lenguaje simple: qué tan grave, cuántos casos y qué hacer primero. */
-  function headline(name: string, r: Risk, recursos: { pruebas: number; camas: number }) {
+  function headline(name: string, r: Risk, recursos: { pruebas: number; camas: number }, first = true) {
     const de10 = Math.min(9, Math.max(1, Math.round(r.prob * 10)));
     const frase = r.prob < 0.05 ? "menos de 1 de cada 10" : r.prob > 0.95 ? "más de 9 de cada 10" : `cerca de ${de10} de cada 10`;
     const dots = Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.round(r.prob * 10) ? "on" : ""}" style="--i:${i}"></i>`).join("");
     const primero = fillTemplate(app.contenido.autoridad.dengue[r.nivel][0], recursos);
-    return `<ul class="plain">
+    const alt = { alto: "Semáforo en rojo, con lluvia y zancudos alrededor de una casa", medio: "Semáforo en ámbar, con poca lluvia y pocos zancudos", bajo: "Semáforo en verde, con sol y sin zancudos" }[r.nivel];
+    return `<ul class="plain${first ? " first" : ""}">
       <li class="p-risk lvl-${r.nivel}">
+        ${sceneHtml(`riesgo_${r.nivel}`, alt, "small")}
         <span class="p-q">¿Habrá brote de dengue en ${name}?</span>
         <strong class="p-big">${pct(r.prob)}</strong>
         <span class="p-dots" aria-hidden="true">${dots}</span>
         <span>de probabilidad en las próximas 4 semanas: <b>${frase}</b>.</span>
       </li>
       <li>
+        ${sceneHtml("casos", "Camas de un puesto de salud que se van ocupando con pacientes", "small")}
         <span class="p-q">¿Cuántos casos podrían aparecer?</span>
         <strong class="p-big">${fmt(r.casos_p50 ?? 0)}</strong>
         <span>es lo más probable. Podrían ser entre <b>${fmt(r.casos_p10 ?? 0)}</b> y <b>${fmt(r.casos_p90 ?? 0)}</b>.</span>
         <span class="small muted">Confianza del modelo: <b>${r.confianza}</b> ${helpBtn("confianza", "Confianza del modelo")}</span>
       </li>
       <li class="p-do">
+        ${sceneHtml("accion", "Una persona fumiga y el zancudo desaparece del balde con agua", "small")}
         <span class="p-q">¿Qué hago primero?</span>
         <span class="p-action">${icon("shield", 26)}<b>${primero}</b></span>
         <a class="small" href="/plan?escenario=${scenarioSel.value}">Ver dónde poner las brigadas →</a>
@@ -359,20 +381,20 @@ import Help from "../components/Help.astro";
         ${acc({
           title: "Simulador: ¿y si cambia el clima?", icon: "rain", ayuda: "simulador",
           summary: "Mueve la lluvia o la temperatura y mira cómo cambia el riesgo de este distrito",
-          body: `<div class="sim">
+          body: `<div class="with-scene">${sceneHtml("simulador", "Dos perillas, de lluvia y de temperatura, mueven la nube, el termómetro, el agua del balde y la cantidad de zancudos")}<div class="sim">
             <label>Lluvias: <strong id="rain-val">observadas</strong>
               <input type="range" id="rain" min="0" max="150" step="10" value="0" aria-describedby="rain-help" /></label>
             <span id="rain-help" class="small muted">0 = clima observado · 100% = lluvias como el pico de 2023 en este distrito</span>
             <label>Temperatura: <strong id="temp-val">+0 °C</strong>
               <input type="range" id="temp" min="0" max="3" step="0.5" value="0" /></label>
             <p id="sim-out" class="small muted">Mueve los controles: el modelo se ejecuta en tu navegador.</p>
-          </div>`,
+          </div></div>`,
         })}
         ${acc({
           title: "Lluvias extremas (inundación y huaico)", icon: "flood", ayuda: "lluvias_extremas", open: p.inundacion.nivel !== "bajo",
           summary: `${FLOOD_LABEL[p.inundacion.nivel]}: máximo de ${fmt(p.inundacion.lluvia_max_3d_mm)} mm en 3 días${p.inundacion.es_pronostico ? " (pronóstico)" : ""}`,
           cls: `flood-acc lvl-border-${p.inundacion.nivel}`,
-          body: `<p>${floodText(p.inundacion)} ${badge(p.inundacion.nivel, FLOOD_LABEL[p.inundacion.nivel])}</p>
+          body: `<div class="with-scene">${sceneHtml("lluvias", "Lluvia fuerte: el río sube por una escala de colores hasta el nivel de alerta y se enciende la baliza")}<p>${floodText(p.inundacion)} ${badge(p.inundacion.nivel, FLOOD_LABEL[p.inundacion.nivel])}</p></div>
             <div class="flood-grid">
               <div id="flood-chart"></div>
               <div>
@@ -387,6 +409,7 @@ import Help from "../components/Help.astro";
     const fs = s.inundacion_serie[id];
     if (fs) renderFlood(el.querySelector<HTMLElement>("#flood-chart")!, fs, p.inundacion);
     setupSimulator(p, d.district);
+    initScenes(el);
     el.querySelector("#explain")!.addEventListener("click", async (ev) => {
       const btn = ev.currentTarget as HTMLButtonElement;
       const box = el.querySelector<HTMLElement>("#ai")!;
@@ -486,7 +509,7 @@ import Help from "../components/Help.astro";
         const r = sim.riesgos.dengue;
         const delta = r.prob - p.riesgos.dengue.prob;
         out.innerHTML = `Con este escenario: <strong>${pct(r.prob)}</strong> de probabilidad de brote (${delta >= 0 ? "+" : ""}${Math.round(delta * 100)} puntos) ${badge(r.nivel)}`;
-        $("#headline").innerHTML = headline(name, r, sim.recursos);
+        patchHeadline(headline(name, r, sim.recursos, false));
         $("#actions").innerHTML = actionsFor(r.nivel, sim.recursos);
         $("#riskrows").innerHTML = riskRows(sim.riesgos);
         currentRisk = r;
@@ -605,9 +628,16 @@ import Help from "../components/Help.astro";
   :global(.detail h3) { margin-top: 18px; font-size: 1rem; }
   :global(.detail-main) { flex: 1 1 100%; min-width: 0; }
   :global(.plain) { list-style: none; padding: 0; margin: 6px 0 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  :global(.plain > li) { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; background: var(--surface-2); border-top: 5px solid var(--series-1); animation: p-in 0.45s var(--ease) both; }
-  :global(.plain > li:nth-child(2)) { animation-delay: 0.08s; }
-  :global(.plain > li:nth-child(3)) { animation-delay: 0.16s; }
+  :global(.plain > li) { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; border-radius: 14px; background: var(--surface-2); border-top: 5px solid var(--series-1); }
+  :global(.plain.first > li) { animation: p-in 0.45s var(--ease) both; }
+  :global(.plain.first > li:nth-child(2)) { animation-delay: 0.08s; }
+  :global(.plain.first > li:nth-child(3)) { animation-delay: 0.16s; }
+  :global(.plain .scene3d) { margin-bottom: 4px; }
+  :global(.with-scene) { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 16px; align-items: center; margin-bottom: 14px; }
+  :global(.with-scene .scene3d) { max-width: 360px; }
+  :global(.with-scene > .sim) { margin: 0; }
+  :global(.with-scene > p) { margin: 0; }
+  .analysis-intro { flex: 1 1 520px; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); margin-bottom: 0; }
   :global(.plain > .p-risk.lvl-alto) { background: var(--critical-soft); border-top-color: var(--critical); }
   :global(.plain > .p-risk.lvl-medio) { background: var(--warning-soft); border-top-color: var(--warning); }
   :global(.plain > .p-risk.lvl-bajo) { background: var(--good-soft); border-top-color: var(--good); }
@@ -616,7 +646,7 @@ import Help from "../components/Help.astro";
   :global(.p-big) { font-size: 2.8rem; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
   :global(.p-dots) { display: flex; gap: 5px; }
   :global(.p-dots i) { width: 100%; max-width: 20px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); }
-  :global(.p-dots i.on) { animation: p-pop 0.35s var(--ease) both; animation-delay: calc(var(--i) * 60ms + 0.2s); }
+  :global(.plain.first .p-dots i.on) { animation: p-pop 0.35s var(--ease) both; animation-delay: calc(var(--i) * 60ms + 0.2s); }
   :global(.p-risk.lvl-alto .p-dots i.on) { background: var(--critical); border-color: var(--critical); }
   :global(.p-risk.lvl-medio .p-dots i.on) { background: var(--warning); border-color: var(--warning); }
   :global(.p-risk.lvl-bajo .p-dots i.on) { background: var(--good); border-color: var(--good); }
@@ -625,8 +655,19 @@ import Help from "../components/Help.astro";
   :global(.p-do a) { margin-top: auto; font-weight: 700; }
   @keyframes -global-p-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   @keyframes -global-p-pop { from { transform: scale(0.2); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
-  @media (max-width: 900px) { :global(.plain) { grid-template-columns: 1fr; } }
-  @media (prefers-reduced-motion: reduce) { :global(.plain > li), :global(.p-dots i.on) { animation: none; } }
+  @media (max-width: 900px) {
+    :global(.plain) { grid-template-columns: 1fr; }
+    /* en una columna, la animación va a la izquierda y el texto a la derecha para no alargar la página */
+    :global(.plain > li) { display: grid; grid-template-columns: minmax(104px, 36%) minmax(0, 1fr); column-gap: 14px; row-gap: 6px; align-content: start; }
+    :global(.plain > li > .scene3d) { grid-column: 1; grid-row: 1 / span 6; align-self: start; margin: 0; }
+    :global(.plain > li > :not(.scene3d)) { grid-column: 2; }
+    :global(.with-scene) { grid-template-columns: 1fr; }
+    :global(.with-scene .scene3d) { max-width: 420px; }
+    .analysis-intro { grid-template-columns: 1fr; }
+    .analysis-intro :global(.scene3d) { max-width: 260px; }
+  }
+  @media (max-width: 480px) { :global(.plain > li) { grid-template-columns: 1fr; } :global(.plain > li > .scene3d) { grid-row: auto; max-width: 300px; } :global(.plain > li > :not(.scene3d)) { grid-column: 1; } }
+  @media (prefers-reduced-motion: reduce) { :global(.plain.first > li), :global(.plain.first .p-dots i.on) { animation: none; } }
   :global(.climate-chips) { display: flex; gap: 8px; flex-wrap: wrap; }
   :global(.chip-c) { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
   :global(.chip-c svg) { color: var(--brand); }
