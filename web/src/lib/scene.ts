@@ -7,11 +7,13 @@ export type SceneName =
   | "hero" | "ciudadano" | "autoridad" | "plan" | "impacto" | "nino2027" | "modelo"
   | "riesgo_alto" | "riesgo_medio" | "riesgo_bajo" | "casos" | "accion"
   | "simulador" | "lluvias" | "establecimientos" | "analisis"
-  | "eda" | "lepto" | "dengue_casa" | "ira" | "calor" | "alertas" | "comunidad" | "asistente";
+  | "eda" | "lepto" | "dengue_casa" | "ira" | "calor" | "alertas" | "comunidad" | "asistente"
+  | "agua_red" | "suministros" | "ajuste" | "cult_arroz" | "cult_mango" | "cult_banano" | "cult_frutales"
+  | "cult_transporte" | "cult_poblacion" | "cult_agroexp" | "desconocido";
 
 export function sceneSize(name: string): [number, number] {
   if (name === "hero") return [1280, 800];
-  if (name.startsWith("riesgo_") || ["casos", "accion", "eda", "lepto", "dengue_casa", "ira", "calor", "alertas", "comunidad", "asistente"].includes(name)) return [600, 400];
+  if (name.startsWith("riesgo_") || name.startsWith("cult_") || ["casos", "accion", "eda", "lepto", "dengue_casa", "ira", "calor", "alertas", "comunidad", "asistente", "agua_red", "suministros", "ajuste", "desconocido"].includes(name)) return [600, 400];
   return [800, 600];
 }
 

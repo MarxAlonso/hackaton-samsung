@@ -1583,6 +1583,442 @@ def scene_asistente():
     return ((0.3, 0.0, 1.15), 5.9, 14, 0), update
 
 
+# ---------------------------------------------------------------- escenas de la página de alimentos y suministros
+
+
+def make_truck(s=1.3):
+    truck = empty()
+    white, blue = mat("#ffffff", 0.45), mat("#1c5cab", 0.4)
+    box((-0.12, 0, 0.42), (0.68, 0.46, 0.46), white, truck, bevel=0.08)
+    box((0.37, 0, 0.34), (0.32, 0.44, 0.32), blue, truck, bevel=0.09)
+    box((0.47, 0, 0.43), (0.14, 0.38, 0.12), mat("#9fd4ff", 0.08, emit=0.4), truck)
+    box((-0.12, -0.24, 0.44), (0.26, 0.02, 0.08), mat("#e5362f", 0.3, emit=0.5), truck, bevel=0.008)
+    box((-0.12, -0.245, 0.44), (0.08, 0.02, 0.26), mat("#e5362f", 0.3, emit=0.5), truck, bevel=0.008)
+    siren = mat("#ff9f1a", 0.2, emit=2, name="sirena")
+    sphere((0.1, 0, 0.7), 0.08, siren, truck)
+    for x in (-0.3, 0.34):
+        for y in (-0.24, 0.24):
+            cyl((x, y, 0.16), 0.14, 0.1, mat("#232a36", 0.8), truck, rot=(math.pi / 2, 0, 0))
+    truck.scale = (s, s, s)
+    return truck, siren
+
+
+def warning_sign(loc, s=1.0):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    red = mat("#ff3b30", 0.3, emit=1.4, name="aviso")
+    prism((0, 0, 0), [(-0.42, 0), (0.42, 0), (0, 0.75)], 0.08, red, n, bevel=0.03)
+    box((0, -0.06, 0.34), (0.07, 0.03, 0.26), mat("#ffffff", 0.4), n, bevel=0.01)
+    sphere((0, -0.06, 0.12), 0.04, mat("#ffffff", 0.4), n)
+    return n, red
+
+
+def down_arrow(loc, s=1.0):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    red = mat("#e5362f", 0.35, emit=1.0, name="flecha")
+    box((0, 0, 0.35), (0.22, 0.12, 0.7), red, n, bevel=0.04)
+    cyl((0, 0, -0.1), 0.01, 0.3, red, n, r2=0.3, seg=24, bevel=0)
+    return n
+
+
+def question_mark(loc, s=1.0):
+    n = empty(loc)
+    n.scale = (s, s, s)
+    m = mat("#6b5bd6", 0.35, emit=0.6, name="interrogacion")
+    pts = [(-0.22, 0, 0.62), (-0.2, 0, 0.78), (-0.08, 0, 0.9), (0.1, 0, 0.92), (0.22, 0, 0.8), (0.22, 0, 0.66), (0.1, 0, 0.52), (0, 0, 0.38), (0, 0, 0.28)]
+    tube(pts, 0.07, m, n)
+    sphere((0, 0, 0.08), 0.08, m, n)
+    return n
+
+
+def scene_agua_red():
+    """Agua por red y personas que dependen de bidones."""
+    island(6.0, 3.0, center=(0, 0))
+    tank = empty((-2.1, 0.5, 0))
+    for x in (-0.3, 0.3):
+        for y in (-0.3, 0.3):
+            cyl((x, y, 0.85), 0.04, 1.7, mat("#8892a6"), tank)
+    cyl((0, 0, 1.95), 0.55, 0.75, mat("#c9d8ee", 0.3), tank, bevel=0.05)
+    cyl((0, 0, 2.2), 0.57, 0.1, mat("#2f7fd0", 0.4), tank)
+    tube([(-2.1, 0.5, 0.0), (-2.1, 0.5, 0.2), (-0.35, 0.5, 0.2)], 0.07, mat("#7da2d6", 0.4))
+    flow = Flow((-1.9, 0.5, 0.3), (-0.4, 0.5, 0.3), 0.0, n=8, color="#59c3ff", r=0.07)
+    house((0.1, 0.9, 0), 0.9, "#ffd9a0", "#d9573b")
+    house((2.0, 0.9, 0), 0.9, "#bfe0ff", "#1c5cab")
+    nored, red = warning_sign((2.0, 0.1, 1.75), 0.7)
+    cyl((0.95, -0.05, 0.02), 0.45, 0.04, mat("#8d7b59", 0.2, alpha=0.9, name="charcosucio"), bevel=0)
+    pn, arm = person((1.4, -0.7, 0), 1.1, "#7a5cd6")
+    jug = empty((0.45, -0.1, 0.5), pn)
+    cyl((0, 0, 0), 0.13, 0.4, mat("#2f8fd8", 0.2, alpha=0.9, name="bidon"), jug, bevel=0.03)
+    cyl((0, 0, 0.24), 0.05, 0.08, mat("#1c5cab"), jug)
+    ripple = Ripple((0.95, -0.05, 0.06), 0.4, color="#c9b48a")
+
+    def update(t):
+        flow.update(t, 3)
+        pulse_k = 0.5 + 0.5 * math.sin(TAU * t * 4)
+        nored.scale = (0.7 + 0.08 * pulse_k,) * 3
+        emit_strength(red, 0.8 + 1.4 * pulse_k)
+        k = 0.5 - 0.5 * math.cos(TAU * t * 2)
+        pn.location = (2.3 - 1.4 * k, -0.7, 0.04 * abs(math.sin(TAU * t * 8)))
+        pn.rotation_euler.z = 0.3 * math.sin(TAU * t * 8)
+        arm.rotation_euler.y = -0.2 + 0.15 * math.sin(TAU * t * 8)
+        ripple.update(t, 3)
+
+    return ((0.0, 0.0, 1.3), 7.6, 24, -6), update
+
+
+def scene_suministros():
+    """Un camión lleva pruebas rápidas y camas al puesto de salud."""
+    island(6.6, 3.2, top="#dfe9f7", side="#8ea6c9")
+    box((0, -1.1, 0.02), (6.4, 0.9, 0.04), mat("#4a5568", 0.9), bevel=0.01)
+    for x in range(-3, 4):
+        box((x * 0.9, -1.1, 0.05), (0.4, 0.07, 0.02), mat("#f6efdb", 0.8), bevel=0.005)
+    health_post((1.6, 0.8, 0), 1.0)
+    truck, siren = make_truck(1.35)
+    truck.location = (-4.0, -1.1, 0.0)
+    items = []
+    spec = ((0.4, -0.45, "kit", "#ffffff"), (1.1, -0.45, "bed", "#ffffff"), (1.9, -0.45, "kit", "#ffffff"), (2.5, -0.45, "bed", "#ffffff"))
+    for i, (x, y, kind, col) in enumerate(spec):
+        n = empty((x, y, 0))
+        if kind == "kit":
+            box((0, 0, 0.22), (0.55, 0.36, 0.42), mat("#ffffff", 0.5), n, bevel=0.07)
+            box((0, -0.19, 0.22), (0.2, 0.03, 0.07), mat("#e5362f", 0.3, emit=0.4), n, bevel=0.01)
+            box((0, -0.195, 0.22), (0.07, 0.03, 0.2), mat("#e5362f", 0.3, emit=0.4), n, bevel=0.01)
+        else:
+            box((0, 0, 0.2), (0.7, 0.4, 0.1), mat("#4a6fa8"), n)
+            box((0.02, 0, 0.3), (0.66, 0.38, 0.14), mat("#ffffff", 0.8), n, bevel=0.06)
+            box((-0.22, 0, 0.42), (0.18, 0.28, 0.1), mat("#9fd4ff", 0.8), n, bevel=0.05)
+        items.append(n)
+    test_strips = []
+    for i in range(3):
+        n = empty((-0.3 + i * 0.22, -0.2, 0))
+        box((0, 0, 0.25), (0.14, 0.04, 0.5), mat(["#ffffff", "#ffe0e0", "#e0f0ff"][i], 0.5), n, bevel=0.015)
+        box((0, -0.025, 0.3), (0.1, 0.02, 0.05), mat("#e5362f", 0.3, emit=0.6), n, bevel=0.005)
+        test_strips.append(n)
+    ok = check((1.6, 0.0, 2.3), 0.8)
+
+    def update(t):
+        if t < 0.3:
+            x = -4.0 + 3.3 * smooth01(t / 0.3)
+        elif t < 0.62:
+            x = -0.7
+        else:
+            x = -0.7 + 4.6 * smooth01((t - 0.62) / 0.33)
+        truck.location.x = x
+        emit_strength(siren, 0.4 + 5 * (0.5 + 0.5 * math.sin(TAU * t * 16)))
+        for i, n in enumerate(items + test_strips):
+            g = smooth01((t - 0.36 - i * 0.04) / 0.08) * (1 - smooth01((t - 0.92) / 0.06))
+            s = max(g * (1 + 0.25 * math.sin(math.pi * min(1, max(0, (t - 0.36 - i * 0.04) / 0.08)))), 0.001)
+            n.scale = (s, s, s)
+        v = smooth01((t - 0.55) / 0.1) * (1 - smooth01((t - 0.92) / 0.06))
+        ok.scale = (max(0.8 * v * (1 + 0.25 * math.sin(math.pi * v)), 0.001),) * 3
+
+    return ((0.3, -0.1, 0.95), 6.6, 26, 0), update
+
+
+def scene_ajuste():
+    """El modelo se corrige con el acumulado oficial: la barra baja crece hasta alcanzar la oficial."""
+    island(5.2, 3.0, top="#dbe6f7", side="#8ea6c9")
+    off = box((-1.2, 0, 1.0), (0.8, 0.8, 2.0), mat("#eb6834", 0.4, emit=0.15), bevel=0.1)
+    mod = box((1.2, 0, 0.3), (0.8, 0.8, 0.6), mat("#2a78d6", 0.4, emit=0.15), bevel=0.1)
+    box((0, 0, 2.02), (3.4, 0.04, 0.04), mat("#e5362f", 0.4, emit=0.6, alpha=0.7, name="meta"), bevel=0.005)
+    health_post((-1.2, 0.0, 2.1), 0.55)
+    chip = box((1.2, 0.0, 2.2), (0.55, 0.55, 0.3), mat("#1c3f72", 0.4, metal=0.3), bevel=0.08)
+    flow = Flow((-0.7, -0.1, 1.9), (0.8, -0.1, 1.7), 0.5, n=7, color="#ffb81f", r=0.07)
+    x_n = empty((0, -0.5, 1.0))
+    for rot in (0.78, -0.78):
+        box((0, 0, 0), (0.7, 0.1, 0.12), mat("#ffb81f", 0.3, emit=1.2, name="equis"), x_n, bevel=0.02, rot=(0, rot, 0))
+    ok = check((1.2, -0.3, 2.9), 0.7)
+
+    def update(t):
+        g = smooth01((t - 0.25) / 0.35) * (1 - smooth01((t - 0.88) / 0.1))
+        h = 0.6 + 1.4 * g
+        mod.scale.z = h / 0.6
+        mod.location.z = h / 2
+        chip.location.z = h + 0.2
+        flow.update(t, 2)
+        x_n.location.z = 1.0 + 0.1 * math.sin(TAU * t * 2)
+        x_n.scale = (max(0.3 + 0.9 * pulse(t, 0.45, 0.2), 0.001),) * 3
+        v = smooth01((t - 0.6) / 0.1) * (1 - smooth01((t - 0.9) / 0.07))
+        ok.scale = (max(0.7 * v * (1 + 0.25 * math.sin(math.pi * v)), 0.001),) * 3
+
+    return ((0.0, 0.0, 1.5), 7.6, 20, 0), update
+
+
+def scene_arroz():
+    """Arrozal con el reservorio casi vacío."""
+    island(6.0, 3.2, top="#b7d98d", side="#8f7a52")
+    box((-0.6, -0.1, 0.04), (4.0, 2.2, 0.08), mat("#59c3ff", 0.08, emit=0.25, alpha=0.8, name="arrozal"), bevel=0.02)
+    rows = []
+    for j in range(4):
+        row = empty((0, -0.85 + j * 0.55, 0.08))
+        for i in range(17):
+            x = -2.4 + i * 0.24
+            cyl((x, 0, 0.25), 0.04, 0.5, mat("#3fae4a", 0.7), row, r2=0.006, seg=6, bevel=0)
+        rows.append(row)
+    cyl((2.25, 0.9, 0.7), 0.75, 1.4, mat("#c9d8ee", 0.05, alpha=0.35, name="deposito"), bevel=0.04)
+    level = 0.24
+    water = cyl((2.25, 0.9, 0.1 + 1.3 * level / 2), 0.7, 1.3, mat("#2f8fd8", 0.15, name="aguadeposito"), bevel=0)
+    water.scale.z = level
+    ring = Pulse((2.25, 0.9, 0.12 + 1.3 * level), 0.85, color="#ff3b30", n=2, thick=0.03)
+    for k in range(5):
+        box((2.25 + 0.78, 0.9, 0.1 + 1.3 * k / 4), (0.1, 0.06, 0.03), mat("#33415c"), bevel=0.005)
+    tube([(1.6, 0.9, 0.3), (1.0, 0.9, 0.2), (0.6, 0.5, 0.15)], 0.07, mat("#7da2d6", 0.4))
+    flow = Flow((1.55, 0.9, 0.35), (0.7, 0.55, 0.3), 0.0, n=4, color="#59c3ff", r=0.06)
+    cloud = Cloud((-1.9, 0.8, 2.7), 0.7, "#c9d4e8")
+    rain = Rain((-1.9, 0.6), 0.6, 0.4, 2.35, 1.0, n=16)
+
+    def update(t):
+        grow = 0.35 + 0.65 * smooth01((t - 0.05) / 0.5) * (1 - smooth01((t - 0.88) / 0.1))
+        for j, r in enumerate(rows):
+            r.scale.z = max(grow, 0.05)
+            r.rotation_euler.x = 0.08 * math.sin(TAU * (t * 2 + j * 0.2))
+        ring.update(t, 2, 0.6 + 0.4 * math.sin(TAU * t * 2))
+        flow.update(t, 1)
+        cloud.update(t)
+        rain.update(t, 0.5)
+
+    return ((0.0, 0.0, 1.2), 7.4, 26, -4), update
+
+
+def scene_mango():
+    """Mangos que caen del árbol: menos producción."""
+    island(5.4, 3.0, top="#cfe6b8")
+    tree = empty((-0.4, 0.1, 0))
+    tube([(0, 0, 0), (0.05, 0, 0.8), (0.0, 0, 1.4)], 0.18, mat("#8a5a35", 0.9), tree)
+    crown = mat("#2f9a4a", 0.8)
+    for x, y, z, r in ((0, 0, 1.9, 0.95), (-0.65, 0.1, 1.6, 0.65), (0.65, -0.1, 1.65, 0.65), (0.1, 0.45, 1.75, 0.6)):
+        sphere((x, y, z), r, crown, tree)
+    fruits = []
+    for i in range(9):
+        a = TAU * i / 9
+        x, y, z = 0.95 * math.cos(a), -0.75 + 0.15 * math.sin(a * 2), 1.15 + 0.55 * (1 + math.sin(a * 1.7)) * 0.8
+        n = empty((x, y, z), tree)
+        sphere((0, 0, 0), 0.15, mat(["#ff9a2f", "#ffb347", "#ff8a1f"][i % 3], 0.45), n, scale=(0.9, 0.8, 1.1))
+        sphere((0.04, 0, 0.17), 0.06, mat("#2f9a4a"), n, scale=(1.5, 0.6, 0.4))
+        fruits.append((n, Vector((x, y, z))))
+    box((1.7, -0.6, 0.15), (0.9, 0.6, 0.3), mat("#c9a060", 0.9), bevel=0.05)
+    arrow = down_arrow((-2.0, -0.2, 1.5), 1.0)
+    p = palm((2.2, 1.0, 0), 0.8)
+
+    def update(t):
+        for i, (n, base) in enumerate(fruits):
+            st = 0.12 + i * 0.075
+            k = min(1.0, max(0.0, (t - st) / 0.1))
+            n.location = (base.x, base.y, base.z - (base.z - 0.2) * k * k)
+            s = 1 - smooth01((t - st - 0.1) / 0.06)
+            if t > 0.93:
+                n.location = (base.x, base.y, base.z)
+                s = smooth01((t - 0.93) / 0.06)
+            n.scale = (max(s, 0.001),) * 3
+        arrow.location.z = 1.5 - 0.25 * (0.5 + 0.5 * math.sin(TAU * t * 3))
+        arrow.scale = (1.0 * (0.4 + 0.6 * smooth01((t - 0.2) / 0.2) * (1 - smooth01((t - 0.9) / 0.08))) + 0.001,) * 3
+        sway(p, t)
+
+    return ((0.1, 0.0, 1.35), 6.4, 22, -4), update
+
+
+def scene_banano():
+    """Banano: el racimo se achica."""
+    island(5.2, 3.0, top="#cfe6b8")
+    plant = empty((-0.3, 0.1, 0))
+    cyl((0, 0, 0.8), 0.17, 1.6, mat("#a9cf7a", 0.8), plant, r2=0.12, bevel=0.03)
+    crown = empty((0, 0, 1.6), plant)
+    leaf = mat("#2fa35a", 0.7)
+    for k in range(6):
+        a = TAU * k / 6 + 0.2
+        sphere((0.75 * math.cos(a), 0.75 * math.sin(a), 0.1), 0.8, leaf, crown, scale=(1, 0.22, 0.05), rot=(0, 0.45, a))
+    bunch = empty((0.0, -0.3, 1.45), plant)
+    bunch.scale = (1.5, 1.5, 1.5)
+    tube([(0, 0.25, 0.15), (0, -0.05, 0.1), (0, -0.15, -0.1)], 0.05, mat("#4a7c3a", 0.8), bunch)
+    for hand in range(4):
+        for f in range(5):
+            x = (f - 2) * 0.1
+            sphere((x, -0.18 - hand * 0.03, -0.15 - hand * 0.17), 0.075, mat("#ffd21f", 0.5), bunch, scale=(0.8, 0.8, 2.2), rot=(0.25, 0, 0))
+    arrow = down_arrow((2.0, -0.2, 1.4), 1.0)
+    box((1.5, -0.8, 0.14), (0.8, 0.55, 0.28), mat("#c9a060", 0.9), bevel=0.05)
+    p = palm((-2.2, 1.0, 0), 0.8)
+
+    def update(t):
+        s = 1.5 * (1.0 - 0.4 * smooth01((t - 0.25) / 0.4) * (1 - smooth01((t - 0.88) / 0.1)))
+        bunch.scale = (s, s, s)
+        crown.rotation_euler.z = 0.08 * math.sin(TAU * t * 2)
+        arrow.location.z = 1.4 - 0.25 * (0.5 + 0.5 * math.sin(TAU * t * 3))
+        arrow.scale = (max(0.4 + 0.6 * smooth01((t - 0.2) / 0.2) * (1 - smooth01((t - 0.9) / 0.08)), 0.001),) * 3
+        sway(p, t)
+
+    return ((0.1, 0.0, 1.5), 6.9, 22, -4), update
+
+
+def scene_frutales():
+    """Limones, paltas y arándanos: la lluvia amenaza la cosecha."""
+    island(5.4, 3.0, top="#e9d9ae")
+    crates = []
+    wood = mat("#c9a060", 0.9)
+    for i, x in enumerate((-1.7, 0.0, 1.7)):
+        n = empty((x, -0.2, 0))
+        box((0, 0, 0.05), (1.2, 0.9, 0.1), wood, n, bevel=0.02)
+        for sx in (-0.6, 0.6):
+            box((sx, 0, 0.3), (0.08, 0.9, 0.5), wood, n, bevel=0.02)
+        for sy in (-0.45, 0.45):
+            box((0, sy, 0.3), (1.2, 0.08, 0.5), wood, n, bevel=0.02)
+        fruits = []
+        for k in range(8):
+            fx, fy = -0.38 + 0.25 * (k % 4), -0.2 + 0.4 * (k // 4)
+            if i == 0:
+                f = sphere((fx, fy, 0.55), 0.14, mat("#ffe14a", 0.5), n, scale=(1.15, 0.9, 0.9))
+            elif i == 1:
+                f = sphere((fx, fy, 0.55), 0.14, mat("#2f5d3a", 0.6), n, scale=(0.85, 0.85, 1.2))
+            else:
+                f = sphere((fx, fy, 0.55), 0.1, mat("#3b4fb8", 0.5), n)
+            fruits.append(f)
+        crates.append((n, fruits))
+    cloud = Cloud((0.0, 0.7, 3.0), 0.9, "#9fb0cc")
+    rain = Rain((0.0, 0.4), 2.0, 0.9, 2.65, 0.6, n=50)
+    warn, red = warning_sign((0.0, 0.9, 1.6), 0.8)
+
+    def update(t):
+        cloud.update(t)
+        rain.update(t, 1.0)
+        pulse_k = 0.5 + 0.5 * math.sin(TAU * t * 4)
+        warn.scale = (0.8 + 0.1 * pulse_k,) * 3
+        emit_strength(red, 0.8 + 1.4 * pulse_k)
+        for i, (n, fruits) in enumerate(crates):
+            for k, f in enumerate(fruits):
+                f.location.z = 0.55 + 0.04 * math.sin(TAU * (t * 2 + k * 0.13 + i * 0.3))
+
+    return ((0.0, 0.0, 1.5), 7.2, 24, 0), update
+
+
+def scene_transporte():
+    """Un huaico bloquea la carretera y el camión espera."""
+    island(6.6, 3.4, top="#cfe6b8")
+    box((0, -0.55, 0.02), (6.4, 1.0, 0.04), mat("#4a5568", 0.9), bevel=0.01)
+    for x in range(-3, 4):
+        box((x * 0.9, -0.55, 0.05), (0.4, 0.07, 0.02), mat("#f6efdb", 0.8), bevel=0.005)
+    hill = cyl((-0.6, 1.2, 0.7), 1.7, 1.4, mat("#79b565", 0.9), r2=0.4, seg=9, bevel=0)
+    mud = mat("#8a6a45", 0.9)
+    rocks = []
+    for i in range(10):
+        rnd = random.Random(i)
+        r = rnd.uniform(0.14, 0.26)
+        o = sphere((0, 0, 0), r, mud, scale=(1.3, 1.0, 0.8))
+        rocks.append((o, Vector((-0.6 + rnd.uniform(-0.4, 0.4), 1.0, 1.2 + rnd.uniform(0, 0.2))), Vector((0.2 + rnd.uniform(-0.8, 0.8), -0.55 + rnd.uniform(-0.3, 0.3), r * 0.6)), i / 10))
+    truck, siren = make_truck(1.25)
+    warn, red = warning_sign((0.2, -1.25, 0.0), 0.9)
+
+    def update(t):
+        for o, a, b, ph in rocks:
+            st = 0.15 + ph * 0.25
+            k = min(1.0, max(0.0, (t - st) / 0.12))
+            pos = a.lerp(b, k * k)
+            o.location = pos
+            vis = smooth01((t - st) / 0.02) * (1 - smooth01((t - 0.93) / 0.05))
+            o.scale = (max(vis, 0.001),) * 3
+        if t < 0.38:
+            x = -3.6 + 2.0 * smooth01(t / 0.38)
+        elif t < 0.72:
+            x = -1.6
+        else:
+            x = -1.6 - 2.1 * smooth01((t - 0.72) / 0.25)
+        truck.location = (x, -0.75, 0)
+        emit_strength(siren, 0.4 + 5 * (0.5 + 0.5 * math.sin(TAU * t * 16)))
+        pulse_k = 0.5 + 0.5 * math.sin(TAU * t * 4)
+        warn.scale = (max((0.9 + 0.1 * pulse_k) * smooth01((t - 0.3) / 0.1) * (1 - smooth01((t - 0.9) / 0.06)), 0.001),) * 3
+        emit_strength(red, 0.8 + 1.4 * pulse_k)
+
+    return ((0.0, 0.0, 0.9), 7.0, 26, 0), update
+
+
+def scene_poblacion():
+    """El agua sube en el pueblo y la gente va al refugio en la parte alta."""
+    island(6.6, 3.4, top="#dcefc4", side="#8fb877")
+    hill = cyl((2.5, 0.7, 0.55), 1.0, 1.1, mat("#79b565", 0.9), r2=0.7, seg=9, bevel=0)
+    shelter = house((2.5, 0.7, 1.1), 0.7, "#c9f0d2", "#12a34a")
+    check((2.5, 0.2, 2.3), 0.6)
+    houses = [house((-2.5 + i * 1.05, 0.6, 0), 0.8, "#ffd9a0", "#d9573b") for i in range(4)]
+    flood = box((-0.9, -0.2, -0.3), (5.2, 2.6, 1.0), mat("#2f8fd8", 0.1, emit=0.15, alpha=0.6, name="inundacion"), bevel=0.02)
+    cloud = Cloud((-1.2, 0.8, 3.1), 1.0, "#8f9db8")
+    rain = Rain((-1.2, 0.3), 2.0, 1.0, 2.8, 0.5, n=44)
+    flows = [Flow((-2.2 + i * 1.05, -0.5, 0.7), (2.0, 0.0, 1.2), 0.9, n=3, color="#ffb81f", r=0.07) for i in range(1)]
+    ripple = Ripple((-0.9, -0.5, 0.2), 0.8)
+
+    def update(t):
+        lvl = 0.1 + 0.55 * smooth01((t - 0.1) / 0.45) * (1 - smooth01((t - 0.82) / 0.16))
+        flood.scale.z = lvl + 0.3
+        flood.location.z = -0.3 + (lvl + 0.3) / 2 - 0.0
+        flood.location.z = -0.3 + (lvl + 0.3) / 2
+        cloud.update(t)
+        rain.update(t, 1.0)
+        for f in flows:
+            f.update(t, 2)
+        ripple.update(t, 3)
+
+    return ((0.0, 0.0, 1.35), 7.8, 24, 0), update
+
+
+def scene_agroexp():
+    """Exportaciones: los contenedores salen en barco y el valor baja."""
+    island(5.0, 3.0, top="#e9d9ae", center=(-1.0, 0))
+    Water(0.9, 4.4, -1.5, 1.5, 0.1, color="#2f8fd8", warm=None, nx=14, ny=14, amp=0.05)
+    cols = ["#e5362f", "#2a78d6", "#ffb81f", "#12a34a", "#eb6834", "#7a5cd6"]
+    for i in range(6):
+        box((-2.4 + (i % 3) * 0.78, 0.2 - (i // 3) * 0.62, 0.3 + (i // 3) * 0.0), (0.7, 0.5, 0.6), mat(cols[i], 0.6), bevel=0.05)
+    ship = empty((2.6, 0.0, 0.16))
+    prism((0, 0, 0.0), [(-1.3, 0.35), (1.3, 0.35), (1.0, 0.0), (-1.0, 0.0)], 0.9, mat("#33415c", 0.5), ship, bevel=0.04)
+    box((-0.95, 0, 0.7), (0.5, 0.6, 0.6), mat("#ffffff", 0.5), ship, bevel=0.05)
+    boxes = []
+    for i in range(6):
+        n = empty((-0.2 + (i % 3) * 0.55, -0.0 + (i // 3 - 0.5) * 0.45, 0.65))
+        n.parent = ship
+        box((0, 0, 0), (0.5, 0.4, 0.4), mat(cols[(i + 2) % 6], 0.6), n, bevel=0.04)
+        boxes.append(n)
+    coins = []
+    for i in range(6):
+        c = cyl((-0.6, -1.35, 0.07 + 0.09 * i), 0.3, 0.07, mat("#ffc83d", 0.3, metal=0.6, emit=0.2), bevel=0.015)
+        coins.append(c)
+    arrow = down_arrow((0.2, -1.25, 1.1), 0.7)
+
+    def update(t):
+        ship.location = (2.6 + 0.12 * math.sin(TAU * t * 2), 0.0, 0.16 + 0.04 * math.sin(TAU * t * 4))
+        for i, n in enumerate(boxes):
+            g = smooth01((t - 0.05 - i * 0.07) / 0.1) * (1 - smooth01((t - 0.92) / 0.06))
+            n.scale = (max(g, 0.001),) * 3
+        for i, c in enumerate(coins):
+            st = 0.45 + (5 - i) * 0.07
+            s = (1 - smooth01((t - st) / 0.06)) if t < 0.93 else smooth01((t - 0.93) / 0.06)
+            c.scale = (max(s, 0.001),) * 3
+        arrow.scale = (max(0.7 * smooth01((t - 0.45) / 0.1) * (1 - smooth01((t - 0.9) / 0.06)), 0.001),) * 3
+        arrow.location.z = 1.1 - 0.2 * (0.5 + 0.5 * math.sin(TAU * t * 3))
+
+    return ((0.9, 0.0, 1.0), 8.0, 26, 0), update
+
+
+def scene_desconocido():
+    """Lo que no sabemos: no hay datos de cultivos por distrito."""
+    island(5.4, 3.2, top="#e4e0d2", side="#b3a98f")
+    plots = []
+    for j in range(2):
+        for i in range(3):
+            x, y = -1.6 + i * 1.6, 0.55 - j * 1.1
+            n = box((x, y, 0.05), (1.3, 0.85, 0.1), mat(["#cfd4c0", "#d8d2bd", "#c8cdb8"][(i + j) % 3], 0.9), bevel=0.04)
+            plots.append((x, y))
+    qs = [question_mark((x, y, 0.1), 1.1) for x, y in plots]
+    lens = magnifier(0.9)
+
+    def update(t):
+        for i, q in enumerate(qs):
+            v = pulse(t, (i + 0.5) / 6, 0.2)
+            q.location.z = 0.1 + 0.25 * v + 0.05 * math.sin(TAU * (t * 2 + i * 0.2))
+            q.rotation_euler.z = 0.4 * math.sin(TAU * (t + i * 0.1))
+            q.scale = (1.1 + 0.25 * v,) * 3
+        k = (t * 1.0) % 1.0
+        x = -2.0 + 4.0 * k if k < 1 else 0
+        lens.location = (x, -0.1 + 0.6 * math.sin(TAU * t * 2), 1.2)
+
+    return ((0.0, 0.0, 0.9), 6.4, 28, 0), update
+
+
 SCENES = {
     # nombre: (constructor, ancho, alto, cuadros a 24 fps)
     "hero": (scene_hero, 1280, 800, 192),
@@ -1611,6 +2047,18 @@ SCENES = {
     "alertas": (scene_alertas, 600, 400, 96),
     "comunidad": (scene_comunidad, 600, 400, 96),
     "asistente": (scene_asistente, 600, 400, 96),
+    # página de alimentos y suministros
+    "agua_red": (scene_agua_red, 600, 400, 96),
+    "suministros": (scene_suministros, 600, 400, 120),
+    "ajuste": (scene_ajuste, 600, 400, 96),
+    "cult_arroz": (scene_arroz, 600, 400, 96),
+    "cult_mango": (scene_mango, 600, 400, 96),
+    "cult_banano": (scene_banano, 600, 400, 96),
+    "cult_frutales": (scene_frutales, 600, 400, 96),
+    "cult_transporte": (scene_transporte, 600, 400, 120),
+    "cult_poblacion": (scene_poblacion, 600, 400, 96),
+    "cult_agroexp": (scene_agroexp, 600, 400, 96),
+    "desconocido": (scene_desconocido, 600, 400, 96),
 }
 
 

@@ -3,6 +3,7 @@ import Layout from "../layouts/Layout.astro";
 import PageGuide from "../components/PageGuide.astro";
 import Acc from "../components/Acc.astro";
 import Help from "../components/Help.astro";
+import Scene3D from "../components/Scene3D.astro";
 import { icon } from "../lib/icons";
 import app from "../../public/data/app.json";
 import { PRODUCTOS, LIMITES_IMPACTO } from "../lib/impacto_alimentos";
@@ -36,6 +37,16 @@ const porDepto = Object.fromEntries(deptos.map((d) => {
   const l = filas.filter((x: any) => x.depto === d);
   return [d, { n: l.length, conLluvia: l.filter((x: any) => x.lluvia !== "bajo").length, pob: sum((x) => x.poblacion, l) }];
 }));
+// Una animación y una frase por cultivo: la frase solo repite lo que dicen las fuentes de abajo
+const ESCENAS: Record<string, { scene: string; alt: string; cap: string }> = {
+  arroz: { scene: "cult_arroz", alt: "Un arrozal con poca agua en el reservorio, que está casi vacío, y una nube con poca lluvia", cap: "Menos agua en el reservorio y lluvias muy desiguales ponen en riesgo la campaña de arroz." },
+  mango: { scene: "cult_mango", alt: "Un mango del que caen los frutos mientras una flecha roja señala hacia abajo", cap: "Las estimaciones de terceros apuntan a una cosecha de mango mucho menor que la habitual." },
+  banano: { scene: "cult_banano", alt: "Una planta de banano cuyo racimo se hace más pequeño, con una flecha roja hacia abajo", cap: "Se proyecta una caída de la producción de banano orgánico hacia 2027." },
+  frutales: { scene: "cult_frutales", alt: "Cajas de limones, paltas y arándanos bajo una nube de lluvia fuerte con una señal de alerta", cap: "La lluvia fuerte amenaza la cosecha de limón, mango, palta y arándanos." },
+  transporte: { scene: "cult_transporte", alt: "Un huaico de lodo y piedras baja del cerro y bloquea la carretera mientras un camión espera", cap: "Huaicos e inundaciones pueden cortar carreteras y frenar el abastecimiento." },
+  poblacion: { scene: "cult_poblacion", alt: "El agua sube entre las casas de un pueblo mientras la gente va hacia un refugio en la parte alta", cap: "Mucha gente vive en zonas de riesgo de inundación: conviene conocer la ruta al refugio." },
+  agroexportacion: { scene: "cult_agroexp", alt: "Contenedores que se cargan en un barco mientras una pila de monedas se achica y una flecha roja baja", cap: "Si baja la cosecha, bajan los envíos al exterior y los ingresos." },
+};
 const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("es-PE", { day: "numeric", month: "short", year: "numeric" });
 ---
 
@@ -57,22 +68,30 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
   ]} />
 
   <section class="kpis">
-    <div class="card kpi"><span class="ico-box brand"><Fragment set:html={icon("rain", 22)} /></span><div><span class="eyebrow">Con lluvia intensa o extrema<Help k="lluvias_extremas" label="lluvia" /></span><strong>{conLluvia.length} de {filas.length}</strong><span class="small muted">distritos, según el pronóstico de 16 días</span></div></div>
-    <div class="card kpi"><span class="ico-box brand"><Fragment set:html={icon("droplet", 22)} /></span><div><span class="eyebrow">Sin agua por red en esos distritos<Help k="exposicion_agua" label="sin agua por red" /></span><strong>{nf(sum((x) => x.sinAgua, conLluvia))}</strong><span class="small muted">personas, de {nf(sum((x) => x.poblacion, conLluvia))} que viven allí</span></div></div>
-    <div class="card kpi"><span class="ico-box brand"><Fragment set:html={icon("mosquito", 22)} /></span><div><span class="eyebrow">Casos de dengue esperados<Help k="casos_esperados" label="casos esperados" /></span><strong>{nf(sum((x) => x.p50))}</strong><span class="small muted">en 4 semanas · rango {nf(sum((x) => x.p10))} a {nf(sum((x) => x.p90))}</span></div></div>
-    <div class="card kpi"><span class="ico-box brand"><Fragment set:html={icon("hospital", 22)} /></span><div><span class="eyebrow">Suministros de salud sugeridos<Help k="suministros" label="suministros" /></span><strong>{nf(sum((x) => x.pruebas))} pruebas</strong><span class="small muted">y {nf(sum((x) => x.camas))} camas de observación</span></div></div>
+    <div class="card kpi"><Scene3D class="small" name="lluvias" alt="Lluvia fuerte: el río sube hasta el nivel de alerta" /><div class="kpi-row"><span class="ico-box brand"><Fragment set:html={icon("rain", 22)} /></span><div><span class="eyebrow">Con lluvia intensa o extrema<Help k="lluvias_extremas" label="lluvia" /></span><strong>{conLluvia.length} de {filas.length}</strong><span class="small muted">distritos, según el pronóstico de 16 días</span></div></div></div>
+    <div class="card kpi"><Scene3D class="small" name="agua_red" alt="Un tanque lleva agua por tubería a una casa; otra casa sin red depende de bidones y de un charco sucio" /><div class="kpi-row"><span class="ico-box brand"><Fragment set:html={icon("droplet", 22)} /></span><div><span class="eyebrow">Sin agua por red en esos distritos<Help k="exposicion_agua" label="sin agua por red" /></span><strong>{nf(sum((x) => x.sinAgua, conLluvia))}</strong><span class="small muted">personas, de {nf(sum((x) => x.poblacion, conLluvia))} que viven allí</span></div></div></div>
+    <div class="card kpi"><Scene3D class="small" name="casos" alt="Camas de un puesto de salud que se van ocupando" /><div class="kpi-row"><span class="ico-box brand"><Fragment set:html={icon("mosquito", 22)} /></span><div><span class="eyebrow">Casos de dengue esperados<Help k="casos_esperados" label="casos esperados" /></span><strong>{nf(sum((x) => x.p50))}</strong><span class="small muted">en 4 semanas · rango {nf(sum((x) => x.p10))} a {nf(sum((x) => x.p90))}</span></div></div></div>
+    <div class="card kpi"><Scene3D class="small" name="suministros" alt="Un camión lleva botiquines y camas al puesto de salud" /><div class="kpi-row"><span class="ico-box brand"><Fragment set:html={icon("hospital", 22)} /></span><div><span class="eyebrow">Suministros de salud sugeridos<Help k="suministros" label="suministros" /></span><strong>{nf(sum((x) => x.pruebas))} pruebas</strong><span class="small muted">y {nf(sum((x) => x.camas))} camas de observación</span></div></div></div>
   </section>
 
   {ajuste?.por_departamento && (
+    <div class="with-scene ajuste-fig"><Scene3D name="ajuste" alt="Una barra azul baja, la del modelo, crece hasta alcanzar la barra naranja alta, la del acumulado oficial" />
     <p class="notice small">
       <strong>Cómo se calculan los casos esperados hoy:</strong> el modelo usa solo clima y se corrige con el acumulado oficial del año por departamento (informe del CDC, semana {ajuste.informe.semana_epidemiologica}):
       {Object.entries(ajuste.por_departamento).map(([d, v]: [string, any], i: number) => <>{i ? ", " : " "}{d} ×{v.factor.toFixed(1)}</>)}.
       Aun así tiende a quedarse corto: estas cantidades son un piso razonable, no un techo.
-    </p>
+    </p></div>
   )}
 
   <Acc open title="Los distritos mapeados: lluvia, agua y suministros" icon="map" help="suministros"
        summary={`${conLluvia.length} distritos con lluvia intensa o extrema pronosticada; el resto, sin alerta de lluvia`}>
+    <div class="with-scene">
+      <Scene3D name="autoridad" alt="Una lupa recorre el mapa de distritos y encuentra el que tiene más riesgo" />
+      <div>
+        <p><strong>Cómo leer la tabla.</strong> Cada fila es un distrito. De izquierda a derecha: cuánta lluvia se pronostica, cuánta gente no tiene agua por red, cuántos casos de dengue podría haber y qué hace falta (pruebas rápidas, camas y brigadas).</p>
+        <p class="small muted">Toca el nombre de un distrito para abrir su panel. Filtra por departamento o deja solo los de lluvia intensa o extrema: los totales de abajo se recalculan.</p>
+      </div>
+    </div>
     <div class="filters no-print">
       <label>Departamento
         <select id="f-dept"><option value="">Todos</option>{deptos.map((d) => <option>{d}</option>)}</select>
@@ -117,9 +136,19 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
       return (
         <Acc open={i === 0} title={p.nombre} icon={p.icono} class={`prod ${p.tipo}`}
              summary={`${p.departamentos.join(", ")} · ${p.tipo === "oficial" ? "fuente oficial" : "estimación de terceros"}${p.dato ? " · " + p.dato : ""}`}>
-          <p>{p.riesgo}</p>
-          {p.dato && <p class="dato"><Fragment set:html={icon("activity", 16)} /> {p.dato}</p>}
-          <p class="small"><strong>En nuestros distritos mapeados:</strong> {m.map((x, k) => <>{k ? " · " : ""}{x.d}: {x.n} distritos, {x.conLluvia} con lluvia intensa o extrema pronosticada</>)}.</p>
+          <div class="with-scene">
+            {ESCENAS[p.id] && (
+              <figure class="fig">
+                <Scene3D name={ESCENAS[p.id].scene} alt={ESCENAS[p.id].alt} />
+                <figcaption class="small muted">{ESCENAS[p.id].cap}</figcaption>
+              </figure>
+            )}
+            <div>
+              <p>{p.riesgo}</p>
+              {p.dato && <p class="dato"><Fragment set:html={icon("activity", 16)} /> {p.dato}</p>}
+              <p class="small"><strong>En nuestros distritos mapeados:</strong> {m.map((x, k) => <>{k ? " · " : ""}{x.d}: {x.n} distritos, {x.conLluvia} con lluvia intensa o extrema pronosticada</>)}.</p>
+            </div>
+          </div>
           <ul class="fuentes small">
             {p.fuentes.map((f) => (
               <li><a href={f.url} target="_blank" rel="noopener">{f.medio}, {fecha(f.fecha)}: {f.titulo}</a> <span class="muted">(cifras de {f.origen})</span></li>
@@ -132,7 +161,13 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
   </div>
 
   <Acc title="Qué no sabemos" icon="info" summary="No hay datos por distrito de cultivos; no se incluye pesca; los suministros son reglas de ejemplo">
-    <ul class="small">{LIMITES_IMPACTO.map((l) => <li>{l}</li>)}</ul>
+    <div class="with-scene">
+      <figure class="fig">
+        <Scene3D name="desconocido" alt="Una lupa busca entre parcelas grises, cada una marcada con un signo de interrogación" />
+        <figcaption class="small muted">Lo que falta saber: no hay datos de cultivos por distrito ni de pesca.</figcaption>
+      </figure>
+      <ul class="small">{LIMITES_IMPACTO.map((l) => <li>{l}</li>)}</ul>
+    </div>
   </Acc>
 </Layout>
 
@@ -164,8 +199,13 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
 
 <style>
   .kpis { margin-bottom: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-  .kpi { display: flex; gap: 12px; align-items: center; padding: 16px; }
-  .kpi > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .kpi { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; }
+  .kpi-row { display: flex; gap: 12px; align-items: center; }
+  .kpi-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .fig { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ajuste-fig { margin-bottom: 14px; align-items: center; }
+  .ajuste-fig :global(.notice) { margin: 0; }
+  :global(.with-scene > div > p:first-child) { margin-top: 0; }
   .kpi strong { font-size: 1.45rem; }
   .filters { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
   .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; font-weight: 600; color: var(--text-2); }
