@@ -5,6 +5,7 @@ import app from "../../public/data/app.json";
 import { icon } from "../lib/icons";
 import { accSummary } from "../lib/ui";
 import Help from "../components/Help.astro";
+import Scene3D from "../components/Scene3D.astro";
 
 const byDept = Object.groupBy(app.distritos, (d) => d.department);
 ---
@@ -51,18 +52,18 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
 
     <details class="acc alerts-acc no-print" id="alerts-acc">
       <Fragment set:html={accSummary({ title: "Recibe alertas de tu distrito", summary: "Un aviso en tu celular cuando el riesgo suba, aunque la app esté cerrada", icon: "bell", ayuda: "alertas" })} />
-      <div class="acc-body"><div id="alerts-card" class="alerts-card"></div></div>
+      <div class="acc-body"><div class="with-scene"><Scene3D name="alertas" alt="Un aviso viaja de una nube de lluvia a un celular y suena la campana" /><div id="alerts-card" class="alerts-card"></div></div></div>
     </details>
 
     <details class="acc report-acc no-print" id="report-acc">
       <Fragment set:html={accSummary({ title: "Ayuda a tu comunidad", summary: "Avisa de forma anónima si ves criaderos de zancudos o personas con fiebre", icon: "users", ayuda: "reportes" })} />
-      <div class="acc-body"><div id="report-card" class="report-card"></div></div>
+      <div class="acc-body"><div class="with-scene"><Scene3D name="comunidad" alt="Un vecino avisa desde su celular de unos criaderos y el puesto de salud recibe el reporte" /><div id="report-card" class="report-card"></div></div></div>
     </details>
 
     <details class="acc chat" id="chat-acc">
       <Fragment set:html={accSummary({ title: "Pregúntale a la IA", summary: "Solo responde sobre El Niño costero, el dengue y los datos de este sitio", icon: "sparkles", ayuda: "ia" })} />
       <div class="acc-body">
-        <p class="muted small">Responde dudas de prevención con los datos de este sitio. <strong>No</strong> da diagnósticos, no recomienda medicamentos y no contesta sobre otros temas. Si tienes síntomas, acude a tu centro de salud.</p>
+        <div class="with-scene"><Scene3D name="asistente" alt="Un asistente con forma de robot responde preguntas de prevención en burbujas de chat" /><p class="muted small">Responde dudas de prevención con los datos de este sitio. <strong>No</strong> da diagnósticos, no recomienda medicamentos y no contesta sobre otros temas. Si tienes síntomas, acude a tu centro de salud.</p></div>
         <div class="chips">
           <button type="button" class="chip">¿Cómo elimino criaderos en mi casa?</button>
           <button type="button" class="chip">¿Cómo guardo agua de forma segura?</button>
@@ -86,6 +87,7 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
   import { icon } from "../lib/icons";
   import { acc, helpBtn } from "../lib/ui";
   import { explain, citizenFallback } from "../lib/explain";
+  import { sceneHtml, initScenes, type SceneName } from "../lib/scene";
   import { alertState, disableAlerts, enableAlerts, isIOS, isStandalone, pushSupported, showSampleNotification } from "../lib/pwa";
 
   const select = document.querySelector<HTMLSelectElement>("#district")!;
@@ -97,6 +99,15 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
     alto: { title: "Riesgo alto", text: "Toma precauciones desde hoy.", icon: "alertOctagon" },
     medio: { title: "Riesgo medio", text: "Mantente atento y previene.", icon: "alertTriangle" },
     bajo: { title: "Riesgo bajo", text: "Sigue con la prevención de siempre.", icon: "checkCircle" },
+  };
+
+  const LIGHT_ALT = { alto: "Semáforo en rojo, con lluvia y zancudos alrededor de una casa", medio: "Semáforo en ámbar, con poca lluvia y pocos zancudos", bajo: "Semáforo en verde, con sol y sin zancudos" };
+  const DISEASE_SCENE: Record<DiseaseKey, [SceneName, string]> = {
+    dengue: ["dengue_casa", "Una persona tapa el balde con agua y voltea una llanta, y el zancudo se va"],
+    leptospirosis: ["lepto", "Una rata rodea un charco prohibido y unas botas esperan para cruzar con cuidado"],
+    eda: ["eda", "Una olla hierve agua, un jarro se llena con agua segura y se lavan las manos con jabón"],
+    ira: ["ira", "Una persona abrigada con bufanda y mascarilla, con frío y nieve alrededor"],
+    golpe_calor: ["calor", "Sol fuerte: una persona con sombrero toma agua a la sombra de una palmera"],
   };
 
   // ---- Lectura en voz alta ----
@@ -187,7 +198,8 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
           : `${h.text} Lo que más debes vigilar: <strong>${main}</strong>.`}</p>
         ${p.modelo_tipo === "clima" ? `<p class="small muted inline-ico">${icon("info", 16)} Estimación basada en el clima: el último dato oficial de casos es de ${weekLabel(p.ultimo_dato_casos)}. Lo más confiable hoy es el pronóstico de lluvias.</p>` : ""}
         <p class="small muted inline-ico">${icon("thermometer", 16)} Máxima reciente ${p.clima.tmax} °C &nbsp;·&nbsp; ${icon("rain", 16)} Lluvia de las últimas semanas ${p.clima.lluvia_2_a_6sem} mm</p>
-      </div>`;
+      </div>
+      ${sceneHtml(`riesgo_${lvl}`, LIGHT_ALT[lvl], "small light-scene")}`;
 
     const fi = app.contenido.lluvia_extrema.info;
     const when = `${weekLabel(fl.fecha_max, false)}${fl.es_pronostico ? " (pronóstico)" : ""}`;
@@ -195,10 +207,10 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
       title: "Lluvias fuertes e inundaciones", icon: "flood", ayuda: "lluvias_extremas", open: fl.nivel !== "bajo",
       summary: `<span class="badge lvl-${fl.nivel}">${fl.nivel === "alto" ? "Lluvia extrema" : fl.nivel === "medio" ? "Lluvia intensa" : "Sin alerta"}</span> ${fl.nivel === "bajo" ? "No se esperan lluvias extremas por ahora" : `Hasta ${fmt(fl.lluvia_max_3d_mm)} mm en 3 días hacia el ${when}`}`,
       cls: `risk flood-card lvl-border-${fl.nivel}`,
-      body: `<p class="small muted">${fl.nivel === "bajo"
+      body: `<div class="with-scene">${sceneHtml("lluvias", "Lluvia fuerte: el río sube por una escala de colores hasta el nivel de alerta y se enciende la baliza")}<div><p class="small muted">${fl.nivel === "bajo"
         ? `No se esperan lluvias extremas en ${d.district} por ahora (máximo de ${fmt(fl.lluvia_max_3d_mm)} mm en 3 días).`
         : `${fl.es_pronostico ? "Se pronostican" : "Se registraron"} ${fmt(fl.lluvia_max_3d_mm)} mm de lluvia en 3 días hacia el ${when}, muy por encima de lo normal para ${d.district}. ${fi.despues}`}</p>
-      <ul class="todo">${app.contenido.lluvia_extrema.ciudadano[fl.nivel].map((a) => `<li>${icon("checkCircle", 18)}<span>${a}</span></li>`).join("")}</ul>`,
+      <ul class="todo">${app.contenido.lluvia_extrema.ciudadano[fl.nivel].map((a) => `<li>${icon("checkCircle", 18)}<span>${a}</span></li>`).join("")}</ul></div></div>`,
     });
 
     document.querySelector("#risks")!.innerHTML = p.top_riesgos
@@ -208,8 +220,8 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
         return acc({
           title: e.nombre, icon: e.icono, open: i === 0, cls: `risk lvl-border-${r.nivel}`,
           summary: `<span class="badge lvl-${r.nivel}">${NIVEL_LABEL[r.nivel]}</span> ${i === 0 ? "Tu mayor riesgo ahora" : "Toca para ver qué hacer"}`,
-          body: `<p class="small muted">${e.causa}</p>
-            <ul class="todo">${app.contenido.ciudadano[k].map((a) => `<li>${icon("checkCircle", 18)}<span>${a}</span></li>`).join("")}</ul>
+          body: `<div class="with-scene">${sceneHtml(DISEASE_SCENE[k][0], DISEASE_SCENE[k][1])}<div><p class="small muted">${e.causa}</p>
+            <ul class="todo">${app.contenido.ciudadano[k].map((a) => `<li>${icon("checkCircle", 18)}<span>${a}</span></li>`).join("")}</ul></div></div>
             <p class="small alarm">${icon("hospital", 16)} <strong>Acude al centro de salud si hay:</strong> ${e.senal_alarma.toLowerCase()}</p>
             <details class="small"><summary>También relacionado</summary><p>${e.relacionadas}</p></details>`,
         });
@@ -217,6 +229,7 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
       .join("");
     renderAlerts(id);
     renderReport(id);
+    initScenes(result);
     prepareSpeech(d.district, h, lvl, main, fl, p, info);
     result.hidden = false;
     // Con el distrito ya elegido, primero va el semáforo; la guía pasa debajo
@@ -333,7 +346,9 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
   .picker { margin-bottom: 20px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; }
   .row select, .row input { flex: 1 1 240px; }
-  .light { display: flex; gap: 20px; align-items: center; margin-bottom: 8px; border-width: 2px; }
+  .light { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; border-width: 2px; }
+  .light > :global(div:not(.lights):not(.scene3d)) { flex: 1 1 260px; min-width: 0; }
+  :global(.light-scene) { width: 260px; flex-shrink: 0; margin-left: auto; }
   :global(.lvl-border-alto) { border-color: var(--critical) !important; }
   :global(.lvl-border-medio) { border-color: var(--warning) !important; }
   :global(.lvl-border-bajo) { border-color: var(--good) !important; }
@@ -368,5 +383,6 @@ const byDept = Object.groupBy(app.distritos, (d) => d.department);
   .chip { border: 1px solid var(--border); background: var(--surface-2); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 0.875rem; }
   .chip:hover { border-color: var(--brand); }
   #answer { margin-top: 12px; }
+  @media (max-width: 760px) { :global(.light-scene) { width: 100%; max-width: 360px; margin-left: 0; } }
   @media (max-width: 520px) { .light { flex-direction: column; align-items: flex-start; } :global(.lights) { flex-direction: row; } }
 </style>

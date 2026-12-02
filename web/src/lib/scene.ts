@@ -6,11 +6,12 @@ import { icon } from "./icons";
 export type SceneName =
   | "hero" | "ciudadano" | "autoridad" | "plan" | "impacto" | "nino2027" | "modelo"
   | "riesgo_alto" | "riesgo_medio" | "riesgo_bajo" | "casos" | "accion"
-  | "simulador" | "lluvias" | "establecimientos" | "analisis";
+  | "simulador" | "lluvias" | "establecimientos" | "analisis"
+  | "eda" | "lepto" | "dengue_casa" | "ira" | "calor" | "alertas" | "comunidad" | "asistente";
 
 export function sceneSize(name: string): [number, number] {
   if (name === "hero") return [1280, 800];
-  if (name.startsWith("riesgo_") || name === "casos" || name === "accion") return [600, 400];
+  if (name.startsWith("riesgo_") || ["casos", "accion", "eda", "lepto", "dengue_casa", "ira", "calor", "alertas", "comunidad", "asistente"].includes(name)) return [600, 400];
   return [800, 600];
 }
 

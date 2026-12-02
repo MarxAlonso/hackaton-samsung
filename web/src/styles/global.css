@@ -441,4 +441,9 @@ input[type="range"] { width: 100%; accent-color: var(--brand); }
 .scene3d.paused .i-play { display: grid; }
 .scene3d.small { border-radius: 14px; box-shadow: none; }
 .scene3d.small .scene-btn { width: 26px; height: 26px; top: 6px; right: 6px; }
+/* Animación a un lado y texto al otro; en pantallas angostas, apilados */
+.with-scene { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 16px; align-items: center; margin-bottom: 14px; }
+.with-scene .scene3d { max-width: 360px; }
+.with-scene > p { margin: 0; }
+@media (max-width: 900px) { .with-scene { grid-template-columns: 1fr; } .with-scene .scene3d { max-width: 420px; } }
 @media print { .scene3d { box-shadow: none; } }

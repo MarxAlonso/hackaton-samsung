@@ -1255,6 +1255,334 @@ def scene_analisis():
     return ((0.0, 0.3, 1.45), 6.8, 18, 0), update
 
 
+# ---------------------------------------------------------------- escenas de la página del ciudadano
+
+
+class Puffs:
+    """Partículas que suben, caen o se dispersan y se desvanecen (vapor, burbujas, nieve, gotas)."""
+
+    def __init__(self, tag, n, color, r, emit=0.5, seed=1):
+        rnd = random.Random(seed)
+        self.items = []
+        for i in range(n):
+            m = mat(color, 0.3, emit=emit, alpha=0.6, name=f"puff{tag}{i}")
+            self.items.append((sphere((0, 0, 0), r, m, seg=12), m, i / n, rnd.uniform(-1, 1), rnd.uniform(-1, 1)))
+
+    def update(self, t, origin, rise, spread=0.4, cycles=2, grow=1.8, alpha=0.6):
+        for o, m, ph, rx, ry in self.items:
+            k = (t * cycles + ph) % 1.0
+            o.location = (origin[0] + rx * spread * k, origin[1] + ry * spread * k, origin[2] + rise * k)
+            s = (0.4 + grow * k) * min(1.0, k * 8)
+            o.scale = (max(s, 0.001),) * 3
+            glow_alpha(m, alpha * (1 - k) ** 1.3)
+
+
+def scene_eda():
+    """Agua hervida, agua segura y manos limpias."""
+    island(5.4, 3.0, center=(0.1, 0))
+    box((-1.7, 0.3, 0.3), (1.25, 0.95, 0.6), mat("#6b7280", 0.5), bevel=0.08)
+    cyl((-1.7, 0.3, 0.88), 0.42, 0.55, mat("#c9d1dc", 0.3, metal=0.4), bevel=0.04)
+    cyl((-1.7, 0.3, 1.16), 0.36, 0.02, mat("#59c3ff", 0.05, emit=0.4), bevel=0)
+    for dx in (-0.48, 0.48):
+        box((-1.7 + dx, 0.3, 0.95), (0.16, 0.1, 0.08), mat("#33415c"), bevel=0.02)
+    flames = []
+    for k in range(5):
+        a = TAU * k / 5
+        fm = mat("#ff8a1f", 0.3, emit=3.0, name=f"llama{k}")
+        flames.append((cyl((-1.7 + 0.3 * math.cos(a), 0.3 + 0.3 * math.sin(a), 0.66), 0.08, 0.2, fm, r2=0.01, seg=12, bevel=0), k))
+    steam = Puffs("vapor", 8, "#ffffff", 0.14, emit=0.4, seed=2)
+    bubbles = Puffs("burbuja", 5, "#d7f2ff", 0.06, emit=0.5, seed=5)
+    cyl((0.35, -0.35, 0.55), 0.27, 0.95, mat("#bfe6ff", 0.05, alpha=0.4, name="jarra"), bevel=0.04)
+    jug = cyl((0.35, -0.35, 0.38), 0.24, 0.55, mat("#59c3ff", 0.05, emit=0.3, alpha=0.8, name="aguajarra"), bevel=0.02)
+    torus((0.35, -0.35, 1.02), 0.27, 0.03, mat("#d9ecff", 0.2))
+    basin = cyl((1.75, 0.05, 0.28), 0.55, 0.55, mat("#e3eefc", 0.3), r2=0.68, bevel=0.03)
+    cyl((1.75, 0.05, 0.56), 0.6, 0.02, mat("#59c3ff", 0.05, emit=0.3), bevel=0)
+    box((1.2, -0.55, 0.06), (0.32, 0.2, 0.12), mat("#ff9ec5", 0.5), bevel=0.05)
+    soap = Puffs("jabon", 9, "#ffffff", 0.1, emit=0.5, seed=7)
+    ok = check((0.35, -0.4, 1.75), 0.8)
+
+    def update(t):
+        for o, k in flames:
+            s = 0.8 + 0.5 * math.sin(TAU * (t * 6 + k * 0.37))
+            o.scale = (1, 1, max(s, 0.2))
+        steam.update(t, (-1.7, 0.3, 1.2), 1.2, 0.5, cycles=2, grow=1.6, alpha=0.55)
+        bubbles.update(t, (-1.7, 0.3, 1.18), 0.35, 0.5, cycles=4, grow=0.4, alpha=0.8)
+        soap.update(t, (1.75, 0.05, 0.62), 1.0, 0.7, cycles=2, grow=1.2, alpha=0.7)
+        fill = smooth01((t - 0.3) / 0.25) * (1 - smooth01((t - 0.9) / 0.08))
+        jug.scale.z = 0.2 + 0.8 * fill
+        jug.location.z = 0.2 + 0.18 * fill
+        v = smooth01((t - 0.55) / 0.1) * (1 - smooth01((t - 0.9) / 0.08))
+        ok.scale = (max(0.8 * v * (1 + 0.25 * math.sin(math.pi * v)), 0.001),) * 3
+
+    return ((0.1, 0.0, 0.95), 6.6, 26, -4), update
+
+
+def scene_lepto():
+    """Charcos y roedores: evita pisar agua estancada y usa botas."""
+    island(5.2, 3.0, top="#cfe6b8")
+    cyl((0.2, 0.1, 0.02), 1.05, 0.04, mat("#7aa9c4", 0.1, alpha=0.95, name="charco"), bevel=0)
+    ripple = Ripple((0.2, 0.1, 0.05), 0.5)
+    rat = empty()
+    gray = mat("#8d8f98", 0.7)
+    sphere((0, 0, 0.2), 0.2, gray, rat, scale=(1.7, 0.85, 0.85))
+    sphere((-0.34, 0, 0.23), 0.14, gray, rat, scale=(1.2, 0.9, 0.9))
+    sphere((-0.47, 0, 0.22), 0.045, mat("#ff9ec5", 0.4), rat)
+    for y in (-0.1, 0.1):
+        sphere((-0.3, y, 0.36), 0.07, mat("#f0b4c6", 0.6), rat, scale=(0.6, 0.35, 1.0))
+        sphere((-0.4, y * 0.6, 0.27), 0.025, mat("#101218", 0.3), rat)
+    tube([(0.3, 0, 0.18), (0.5, 0.1, 0.12), (0.7, -0.05, 0.1)], 0.025, mat("#ff9ec5", 0.5), rat)
+    for x in (-0.15, 0.2):
+        for y in (-0.12, 0.12):
+            sphere((x, y, 0.04), 0.05, gray, rat)
+    boots = []
+    for x in (1.95, 2.25):
+        n = empty((x, -0.8, 0))
+        red = mat("#e5362f", 0.45)
+        cyl((0, 0, 0.35), 0.14, 0.7, red, n)
+        box((-0.08, 0, 0.08), (0.34, 0.2, 0.16), red, n, bevel=0.06)
+        boots.append(n)
+    sign_m = mat("#ff3b30", 0.3, emit=1.5, name="prohibido")
+    ring = torus((0.2, 0.1, 1.55), 0.5, 0.06, sign_m, rot=(math.pi / 2, 0, 0))
+    bar = box((0.2, 0.09, 1.55), (0.95, 0.1, 0.11), sign_m, rot=(0, 0.8, 0), bevel=0.02)
+    ok = check((2.1, -0.8, 1.5), 0.8)
+    p = palm((-2.0, 0.9, 0), 0.8)
+
+    def update(t):
+        a = TAU * t
+        rat.location = (0.2 + 1.35 * math.cos(a), 0.1 + 0.85 * math.sin(a) * 1.1, 0.0)
+        rat.rotation_euler.z = a + math.pi
+        rat.scale = (1.1,) * 3
+        ripple.update(t, 3)
+        pulse_k = 0.5 + 0.5 * math.sin(TAU * t * 4)
+        emit_strength(sign_m, 0.8 + 1.8 * pulse_k)
+        ring.scale = bar.scale = (1 + 0.04 * pulse_k,) * 3
+        v = smooth01((t - 0.5) / 0.1) * (1 - smooth01((t - 0.9) / 0.08))
+        ok.scale = (max(0.8 * v * (1 + 0.25 * math.sin(math.pi * v)), 0.001),) * 3
+        for i, b in enumerate(boots):
+            b.location.z = 0.12 * max(0, math.sin(TAU * (t * 2 + i * 0.5))) * v
+        sway(p, t)
+
+    return ((0.1, 0.0, 0.95), 6.2, 26, -4), update
+
+
+def scene_dengue_casa():
+    """Tapa los baldes, voltea los inservibles: el zancudo se va."""
+    island(5.2, 3.2, top="#cfe6b8")
+    house((1.7, 1.0, 0), 1.1)
+    bucket((0.3, -0.35, 0), 1.25)
+    lid = empty((0.3, -0.35, 1.7))
+    cyl((0, 0, 0), 0.5, 0.09, mat("#ff8a4c", 0.4), lid)
+    sphere((0, 0, 0.1), 0.1, mat("#ff8a4c", 0.4), lid)
+    tire_n = tire((1.85, -0.7, 0), 1.0)
+    pn, arm = person((-1.1, -0.45, 0), 1.2, "#1c5cab")
+    bug = Mosquito(1.0)
+    ok = check((0.3, -0.5, 1.9), 0.85)
+    p = palm((-2.3, 1.0, 0), 0.85)
+
+    def update(t):
+        down = smooth01((t - 0.15) / 0.2) * (1 - smooth01((t - 0.85) / 0.12))
+        lid.location.z = 1.9 - 1.1 * down
+        lid.rotation_euler.y = -0.35 * (1 - down)
+        arm.rotation_euler.y = -0.3 * (1 - down) + 0.1 * down
+        flip = smooth01((t - 0.4) / 0.2) * (1 - smooth01((t - 0.85) / 0.12))
+        tire_n.rotation_euler.x = math.pi * flip
+        tire_n.location.z = 0.26 * math.sin(math.pi * min(1, max(0, (t - 0.4) / 0.2)))
+        a = TAU * t
+        bug.update(t, (0.4 + 0.4 * math.cos(a * 2) + 2.2 * down, -0.3 + 0.3 * math.sin(a * 2), 1.5 + 0.15 * math.sin(a * 4) + 1.4 * down), math.pi - 0.4 + math.sin(a * 2) * 0.5)
+        bug.n.scale = (max(1 - 0.95 * down, 0.001),) * 3
+        v = smooth01((t - 0.5) / 0.1) * (1 - smooth01((t - 0.88) / 0.08))
+        ok.scale = (max(0.85 * v * (1 + 0.25 * math.sin(math.pi * v)), 0.001),) * 3
+        sway(p, t)
+
+    return ((0.1, -0.05, 1.05), 6.4, 24, -8), update
+
+
+def scene_ira():
+    """Frío y tos: abrigarse, ventilar y usar mascarilla."""
+    island(5.0, 3.0, top="#e3ecf7", side="#9db3d1")
+    cloud = Cloud((-0.6, 0.7, 2.85), 0.8, "#b9c7de")
+    snow = Puffs("nieve", 22, "#ffffff", 0.07, emit=0.6, seed=9)
+    pn, arm = person((0, -0.2, 0), 1.35, "#7a5cd6")
+    torus((0, 0, 0.98), 0.17, 0.065, mat("#eb6834", 0.7), pn)
+    box((0, -0.17, 1.07), (0.3, 0.08, 0.16), mat("#ffffff", 0.5), pn, bevel=0.035)
+    for x in (-0.16, 0.16):
+        tube([(x, -0.16, 1.07), (x * 1.15, -0.05, 1.12), (x * 1.0, 0.02, 1.15)], 0.012, mat("#ffffff", 0.5), pn)
+    thermo = Thermo((1.9, 0.2, 0), 1.6)
+    wind = []
+    for k in range(3):
+        wm = mat("#ffffff", 0.3, emit=0.8, alpha=0.6, name=f"viento{k}")
+        o = tube([(0, 0, 0), (0.35, 0.0, 0.1), (0.7, 0.0, -0.05), (1.05, 0, 0.08)], 0.03, wm)
+        wind.append((o, wm, k / 3, 0.5 + 0.45 * k))
+    breath = Puffs("aliento", 4, "#ffffff", 0.09, emit=0.5, seed=4)
+    ok = check((-1.5, -0.2, 1.4), 0.7)
+
+    def update(t):
+        cloud.update(t)
+        snow.update(t, (-0.6, 0.6, 2.55), -2.4, 1.7, cycles=2, grow=0.5, alpha=0.9)
+        thermo.set(0.22 + 0.05 * math.sin(TAU * t * 2))
+        for o, wm, ph, z in wind:
+            k = (t * 2 + ph) % 1.0
+            o.location = (-2.4 + 1.2 * k, -1.0, z)
+            glow_alpha(wm, 0.7 * math.sin(math.pi * k))
+        breath.update(t, (0.0, -0.45, 1.55), 0.25, 0.2, cycles=2, grow=1.2, alpha=0.6)
+        arm.rotation_euler.y = -0.1 + 0.08 * math.sin(TAU * t * 2)
+        v = smooth01((t - 0.5) / 0.1) * (1 - smooth01((t - 0.9) / 0.08))
+        ok.scale = (max(0.7 * v * (1 + 0.25 * math.sin(math.pi * v)), 0.001),) * 3
+
+    return ((0.1, 0.0, 1.3), 6.8, 22, 0), update
+
+
+def scene_calor():
+    """Sol fuerte: sombra, sombrero y agua."""
+    island(5.2, 3.0, top="#f2dfae", side="#d3a566")
+    star = sun((-1.3, 0.7, 3.0), 1.2)
+    heat = []
+    for k in range(5):
+        m = mat("#ff8a4c", 0.3, emit=1.0, alpha=0.7, name=f"ondacalor{k}")
+        heat.append((tube([(0.09 * math.sin(i * 1.1), 0, i * 0.09) for i in range(8)], 0.032, m), m, -2.3 + 0.55 * k, 0.9 - 0.4 * (k % 2), k / 5))
+    pn, arm = person((0.2, -0.3, 0), 1.35, "#12a34a")
+    cyl((0, 0, 1.33), 0.4, 0.035, mat("#e6b95a", 0.7), pn)
+    cyl((0, 0, 1.43), 0.2, 0.2, mat("#e6b95a", 0.7), pn)
+    bottle = empty((0.5, -0.25, 0.85), pn)
+    cyl((0, 0, 0), 0.07, 0.26, mat("#59c3ff", 0.1, alpha=0.8, name="botella"), bottle)
+    cyl((0, 0, 0.16), 0.035, 0.06, mat("#1c5cab"), bottle)
+    thermo = Thermo((2.0, 0.3, 0), 1.7)
+    drops = Puffs("sudor", 5, "#59c3ff", 0.05, emit=0.6, seed=3)
+    p = palm((1.2, 1.0, 0), 1.0)
+    ok = check((-0.9, -0.3, 1.5), 0.7)
+
+    def update(t):
+        star[1].rotation_euler.y = TAU * t / 3
+        star[0].scale = (1.05 + 0.1 * math.sin(TAU * t * 2),) * 3
+        for o, m, x, y, ph in heat:
+            k = (t * 3 + ph) % 1.0
+            o.location = (x, y, 0.2 + k * 1.3)
+            glow_alpha(m, 0.85 * math.sin(math.pi * k))
+        thermo.set(0.9 + 0.05 * math.sin(TAU * t * 4))
+        drink = pulse(t, 0.6, 0.18)
+        bottle.rotation_euler.y = -1.0 * drink
+        arm.rotation_euler.y = -0.1 - 0.5 * drink
+        drops.update(t, (0.15, -0.5, 1.3), -0.8, 0.2, cycles=3, grow=0.0, alpha=0.9)
+        v = smooth01((t - 0.55) / 0.1) * (1 - smooth01((t - 0.9) / 0.08))
+        ok.scale = (max(0.7 * v * (1 + 0.25 * math.sin(math.pi * v)), 0.001),) * 3
+        sway(p, t)
+
+    return ((0.0, 0.0, 1.45), 7.0, 24, -4), update
+
+
+def scene_alertas():
+    """El aviso viaja de la nube al celular: suena la campana."""
+    island(5.0, 2.9, top="#dfe9f7", side="#8ea6c9")
+    dark = mat("#1f2a44", 0.4)
+    box((0.3, 0.1, 1.05), (1.0, 0.14, 1.85), dark, bevel=0.17)
+    screen_m = mat("#2a78d6", 0.3, emit=0.7, name="pantalla")
+    box((0.3, -0.07, 1.05), (0.86, 0.03, 1.62), screen_m, bevel=0.06)
+    bl = bell((0.3, -0.2, 1.4), 0.5)
+    ring = Pulse((0.3, -0.25, 1.4), 0.55, rot=(math.pi / 2, 0, 0), thick=0.025)
+    cards = []
+    for k, z in enumerate((0.8, 0.52)):
+        n = empty((0.3, -0.12, z))
+        box((0, 0, 0), (0.7, 0.04, 0.2), mat("#ffffff", 0.5), n, bevel=0.03)
+        box((-0.28, -0.03, 0), (0.06, 0.03, 0.14), mat("#e5362f", 0.4, emit=0.5), n, bevel=0.01)
+        cards.append(n)
+    cloud = Cloud((-1.7, 0.6, 2.3), 0.6, "#c9d4e8")
+    rain = Rain((-1.7, 0.5), 0.5, 0.3, 1.95, 0.9, n=16)
+    house((-1.6, -0.3, 0), 0.75)
+    flow = Flow((-1.5, 0.2, 2.0), (-0.3, -0.25, 1.5), 0.5, n=7)
+    bl_base = bl.location.copy()
+
+    def update(t):
+        cloud.update(t)
+        rain.update(t, 1.0)
+        flow.update(t, 2)
+        loud = pulse(t, 0.65, 0.3)
+        ring.update(t, 4, 0.3 + 0.7 * loud)
+        bl.rotation_euler.y = (0.1 + 0.3 * loud) * math.sin(TAU * t * 12)
+        bl.location = bl_base + Vector((0, 0, 0.04 * math.sin(TAU * t * 2)))
+        for k, c in enumerate(cards):
+            g = smooth01((t - 0.55 - k * 0.12) / 0.1) * (1 - smooth01((t - 0.92) / 0.06))
+            c.scale = (max(g, 0.001),) * 3
+        emit_strength(screen_m, 0.5 + 0.4 * loud)
+
+    return ((-0.1, 0.0, 1.1), 5.9, 18, 0), update
+
+
+def scene_comunidad():
+    """Un vecino avisa desde su celular y el puesto de salud recibe el reporte."""
+    island(5.6, 3.2, top="#cfe6b8")
+    house((-2.0, 0.9, 0), 1.0)
+    bucket((-1.25, -0.4, 0), 1.1)
+    bugs = [Mosquito(0.8), Mosquito(0.65)]
+    pn, arm = person((-0.2, -0.7, 0), 1.25, "#eb6834")
+    phone = empty((0.45, -0.3, 0.95), pn)
+    box((0, 0, 0), (0.2, 0.05, 0.34), mat("#1f2a44", 0.4), phone, bevel=0.03)
+    box((0, -0.03, 0), (0.16, 0.02, 0.28), mat("#2a78d6", 0.3, emit=0.8, name="pantalla2"), phone, bevel=0.02)
+    post = health_post((2.1, 0.6, 0), 0.95)
+    bl = bell((2.1, 0.4, 2.3), 0.5)
+    ring = Pulse((2.1, 0.4, 2.25), 0.55, rot=(math.pi / 2, 0, 0), thick=0.025)
+    ok = check((2.1, 0.0, 1.85), 0.7)
+    flow = Flow((0.2, -0.9, 1.35), (2.0, 0.2, 1.8), 0.8, n=8)
+    p = palm((-2.6, -1.0, 0), 0.8)
+
+    def update(t):
+        a = TAU * t
+        for i, b in enumerate(bugs):
+            b.update(t + i * 0.4, (-1.25 + 0.5 * math.cos(a * 2 + i * 2.3), -0.4 + 0.35 * math.sin(a * 2 + i * 2.3), 1.2 + 0.2 * i + 0.1 * math.sin(a * 4)), math.pi - 0.4 + math.sin(a * 2 + i) * 0.5)
+        send = pulse(t, 0.4, 0.25)
+        arm.rotation_euler.y = -0.35 * send
+        phone.rotation_euler.x = -0.3 * send
+        flow.update(t, 2)
+        got = smooth01((t - 0.62) / 0.1) * (1 - smooth01((t - 0.92) / 0.06))
+        ok.scale = (max(0.7 * got * (1 + 0.25 * math.sin(math.pi * got)), 0.001),) * 3
+        ring.update(t, 4, 0.2 + 0.8 * got)
+        bl.rotation_euler.y = 0.3 * math.sin(TAU * t * 12) * got
+        sway(p, t)
+
+    return ((0.1, 0.0, 1.05), 6.6, 24, -6), update
+
+
+def scene_asistente():
+    """Un asistente que responde preguntas de prevención."""
+    island(4.8, 3.0, top="#e8e3fa", side="#a79bd8")
+    white, dark = mat("#eef3fb", 0.35), mat("#1f2a44", 0.4)
+    robot = empty((-1.1, 0, 0))
+    box((0, 0, 0.55), (0.85, 0.6, 0.85), white, robot, bevel=0.2)
+    head = empty((0, 0, 1.3), robot)
+    box((0, 0, 0), (1.0, 0.75, 0.68), white, head, bevel=0.24)
+    box((0, -0.385, 0.0), (0.76, 0.04, 0.4), dark, head, bevel=0.06)
+    eye_m = mat("#46d7ff", 0.2, emit=2.5, name="ojos")
+    eyes = [sphere((x, -0.42, 0.04), 0.09, eye_m, head) for x in (-0.18, 0.18)]
+    tube([(0, 0, 0.34), (0, 0, 0.5)], 0.03, white, head)
+    ant_m = mat("#ffb81f", 0.2, emit=1.5, name="antena")
+    sphere((0, 0, 0.56), 0.07, ant_m, head)
+    for x in (-0.5, 0.5):
+        box((x, 0, 0.55), (0.14, 0.18, 0.55), white, robot, bevel=0.06)
+    bubbles = []
+    spec = ((0.55, 0.0, 0.62, "#2a78d6", 0.95), (1.25, 0.05, 1.35, "#ffffff", 1.15), (0.6, 0.0, 2.05, "#2a78d6", 0.8))
+    for k, (x, y, z, col, w) in enumerate(spec):
+        n = empty((x + 0.9, -0.1, z))
+        box((0, 0, 0), (w, 0.08, 0.5), mat(col, 0.4), n, bevel=0.14)
+        for j, ln in enumerate((0.7, 0.45)):
+            box((-(w * 0.5 - 0.15 - ln * w * 0.35), -0.06, 0.08 - 0.16 * j), (ln * w * 0.7, 0.03, 0.06), mat("#ffffff" if col != "#ffffff" else "#a8b8d8", 0.4), n, bevel=0.015)
+        bubbles.append(n)
+    sparkle = sphere((0.1, -0.3, 2.3), 0.07, mat("#ffb81f", 0.2, emit=2.0), scale=(1, 1, 1))
+
+    def update(t):
+        robot.location.z = 0.04 * math.sin(TAU * t * 2)
+        head.rotation_euler.z = 0.12 * math.sin(TAU * t * 2)
+        blink = 1.0 if (t * 6) % 1.0 > 0.12 else 0.15
+        for e in eyes:
+            e.scale = (1, 1, blink)
+        emit_strength(ant_m, 0.5 + 2.0 * (0.5 + 0.5 * math.sin(TAU * t * 6)))
+        for k, n in enumerate(bubbles):
+            g = smooth01((t - 0.08 - k * 0.22) / 0.1) * (1 - smooth01((t - 0.92) / 0.06))
+            s = max(g * (1 + 0.15 * math.sin(math.pi * min(1, max(0, (t - 0.08 - k * 0.22) / 0.1)))), 0.001)
+            n.scale = (s, s, s)
+        sparkle.scale = (max(0.3 + 0.7 * pulse(t, 0.5, 0.2), 0.001),) * 3
+
+    return ((0.3, 0.0, 1.15), 5.9, 14, 0), update
+
+
 SCENES = {
     # nombre: (constructor, ancho, alto, cuadros a 24 fps)
     "hero": (scene_hero, 1280, 800, 192),
@@ -1274,6 +1602,15 @@ SCENES = {
     "lluvias": (scene_lluvias, 800, 600, 120),
     "establecimientos": (scene_establecimientos, 800, 600, 120),
     "analisis": (scene_analisis, 800, 600, 120),
+    # página del ciudadano
+    "eda": (scene_eda, 600, 400, 96),
+    "lepto": (scene_lepto, 600, 400, 96),
+    "dengue_casa": (scene_dengue_casa, 600, 400, 96),
+    "ira": (scene_ira, 600, 400, 96),
+    "calor": (scene_calor, 600, 400, 96),
+    "alertas": (scene_alertas, 600, 400, 96),
+    "comunidad": (scene_comunidad, 600, 400, 96),
+    "asistente": (scene_asistente, 600, 400, 96),
 }
 
 

@@ -100,7 +100,7 @@ const mmss = (v: number) => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, 
 
 // Lo que se revisa antes del evento
 const paginas = [...new Set(pasos.map((p) => p.url.split("?")[0]))];
-const archivos = ["/data/app.json", "/data/series.json", "/models/prod_clima_dengue_outbreak.onnx", ...["hero", "ciudadano", "autoridad", "plan", "impacto", "nino2027", "modelo", "riesgo_alto", "riesgo_medio", "riesgo_bajo", "casos", "accion", "simulador", "lluvias", "establecimientos", "analisis"].flatMap((n) => [`/media/${n}.webm`, `/media/${n}.webp`])];
+const archivos = ["/data/app.json", "/data/series.json", "/models/prod_clima_dengue_outbreak.onnx", ...["hero", "ciudadano", "autoridad", "plan", "impacto", "nino2027", "modelo", "riesgo_alto", "riesgo_medio", "riesgo_bajo", "casos", "accion", "simulador", "lluvias", "establecimientos", "analisis", "eda", "lepto", "dengue_casa", "ira", "calor", "alertas", "comunidad", "asistente"].flatMap((n) => [`/media/${n}.webm`, `/media/${n}.webp`])];
 ---
 
 <!doctype html>
