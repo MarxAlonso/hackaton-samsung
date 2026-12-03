@@ -1,0 +1,219 @@
+{
+  "prueba": {
+    "periodo": "2022-01-03 a 2025-12-01",
+    "filas": 9635,
+    "tasa_brote": 0.333,
+    "entrenamiento_filas": 14758,
+    "variables": 17
+  },
+  "modelos": {
+    "Nuestro modelo (Gradient Boosting, 250 árboles)": {
+      "auc": 0.938,
+      "pr_auc": 0.9,
+      "brier": 0.0908,
+      "recall": 0.747,
+      "tamano_kb": 332,
+      "tamano_gzip_kb": 103,
+      "latencia_ms_1": 1.355,
+      "latencia_ms_47": 1.651,
+      "entrenamiento_s": 13.7,
+      "formato": "scikit-learn / nativo"
+    },
+    "Regresión logística": {
+      "auc": 0.916,
+      "pr_auc": 0.872,
+      "brier": 0.1099,
+      "recall": 0.626,
+      "tamano_kb": 2,
+      "tamano_gzip_kb": 1,
+      "latencia_ms_1": 1.08,
+      "latencia_ms_47": 1.099,
+      "entrenamiento_s": 0.1,
+      "formato": "scikit-learn / nativo"
+    },
+    "Random Forest (300 árboles)": {
+      "auc": 0.941,
+      "pr_auc": 0.904,
+      "brier": 0.095,
+      "recall": 0.744,
+      "tamano_kb": 15508,
+      "tamano_gzip_kb": 3960,
+      "latencia_ms_1": 46.819,
+      "latencia_ms_47": 43.643,
+      "entrenamiento_s": 11.6,
+      "formato": "scikit-learn / nativo"
+    },
+    "Red neuronal pequeña (MLP 64-32)": {
+      "auc": 0.802,
+      "pr_auc": 0.748,
+      "brier": 0.1883,
+      "recall": 0.513,
+      "tamano_kb": 65,
+      "tamano_gzip_kb": 54,
+      "latencia_ms_1": 0.58,
+      "latencia_ms_47": 0.679,
+      "entrenamiento_s": 25.9,
+      "formato": "scikit-learn / nativo"
+    },
+    "LightGBM (250 árboles)": {
+      "auc": 0.939,
+      "pr_auc": 0.901,
+      "brier": 0.091,
+      "recall": 0.739,
+      "tamano_kb": 244,
+      "tamano_gzip_kb": 89,
+      "latencia_ms_1": 0.851,
+      "latencia_ms_47": 1.607,
+      "entrenamiento_s": 0.6,
+      "formato": "scikit-learn / nativo"
+    },
+    "XGBoost (250 árboles)": {
+      "auc": 0.941,
+      "pr_auc": 0.904,
+      "brier": 0.089,
+      "recall": 0.756,
+      "tamano_kb": 290,
+      "tamano_gzip_kb": 55,
+      "latencia_ms_1": 0.562,
+      "latencia_ms_47": 0.791,
+      "entrenamiento_s": 1.5,
+      "formato": "scikit-learn / nativo"
+    },
+    "Nuestro modelo (Gradient Boosting, 250 árboles) · ONNX": {
+      "auc": 0.938,
+      "pr_auc": 0.9,
+      "brier": 0.0908,
+      "recall": 0.747,
+      "tamano_kb": 136,
+      "tamano_gzip_kb": 19,
+      "latencia_ms_1": 0.04,
+      "latencia_ms_47": 0.278,
+      "formato": "ONNX (navegador)",
+      "diferencia_max_vs_sklearn": 4.4971363000190223e-07
+    }
+  },
+  "compresion": [
+    {
+      "arboles": 250,
+      "auc": 0.938,
+      "pr_auc": 0.9,
+      "brier": 0.0908,
+      "recall": 0.747,
+      "onnx_kb": 136.4,
+      "onnx_gzip_kb": 19.1,
+      "latencia_onnx_ms": 0.041
+    },
+    {
+      "arboles": 100,
+      "auc": 0.94,
+      "pr_auc": 0.906,
+      "brier": 0.0896,
+      "recall": 0.757,
+      "onnx_kb": 54.3,
+      "onnx_gzip_kb": 7.9,
+      "latencia_onnx_ms": 0.055
+    },
+    {
+      "arboles": 50,
+      "auc": 0.937,
+      "pr_auc": 0.905,
+      "brier": 0.097,
+      "recall": 0.736,
+      "onnx_kb": 27.5,
+      "onnx_gzip_kb": 4.2,
+      "latencia_onnx_ms": 0.046
+    },
+    {
+      "arboles": 25,
+      "auc": 0.933,
+      "pr_auc": 0.895,
+      "brier": 0.1164,
+      "recall": 0.624,
+      "onnx_kb": 14.1,
+      "onnx_gzip_kb": 2.4,
+      "latencia_onnx_ms": 0.033
+    },
+    {
+      "arboles": 10,
+      "auc": 0.927,
+      "pr_auc": 0.882,
+      "brier": 0.1655,
+      "recall": 0.0,
+      "onnx_kb": 6.0,
+      "onnx_gzip_kb": 1.3,
+      "latencia_onnx_ms": 0.026
+    }
+  ],
+  "subconjunto": {
+    "n": 200,
+    "tasa_brote": 0.3,
+    "modelos": {
+      "Nuestro modelo (Gradient Boosting, 250 árboles)": {
+        "auc": 0.94,
+        "pr_auc": 0.894,
+        "brier": 0.0887,
+        "recall": 0.7
+      },
+      "Regresión logística": {
+        "auc": 0.934,
+        "pr_auc": 0.888,
+        "brier": 0.093,
+        "recall": 0.65
+      },
+      "Random Forest (300 árboles)": {
+        "auc": 0.955,
+        "pr_auc": 0.913,
+        "brier": 0.0847,
+        "recall": 0.767
+      },
+      "Red neuronal pequeña (MLP 64-32)": {
+        "auc": 0.85,
+        "pr_auc": 0.792,
+        "brier": 0.145,
+        "recall": 0.567
+      },
+      "LightGBM (250 árboles)": {
+        "auc": 0.944,
+        "pr_auc": 0.899,
+        "brier": 0.0856,
+        "recall": 0.733
+      },
+      "XGBoost (250 árboles)": {
+        "auc": 0.947,
+        "pr_auc": 0.904,
+        "brier": 0.0832,
+        "recall": 0.75
+      }
+    },
+    "nuestro_onnx_mismo_subconjunto": {
+      "auc": 0.94,
+      "brier": 0.0887
+    }
+  },
+  "llm": {
+    "Qwen/Qwen2.5-0.5B-Instruct": {
+      "auc": 0.845,
+      "pr_auc": 0.613,
+      "brier": 0.197,
+      "recall": 0.0,
+      "responde_1_pct": 0.0,
+      "parametros_millones": 494,
+      "tamano_fp16_mb": 988,
+      "latencia_ms_mediana": 1460,
+      "tokens_por_consulta": 308,
+      "latencia_nota": "CPU i5-10300H, sin otras tareas, mediana de 27 consultas de ~308 tokens"
+    },
+    "Qwen/Qwen2.5-1.5B-Instruct": {
+      "auc": 0.853,
+      "pr_auc": 0.632,
+      "brier": 0.1436,
+      "recall": 0.683,
+      "responde_1_pct": 0.315,
+      "parametros_millones": 1544,
+      "tamano_fp16_mb": 3087,
+      "latencia_ms_mediana": 4650,
+      "tokens_por_consulta": 308,
+      "latencia_nota": "CPU i5-10300H, sin otras tareas, mediana de 27 consultas de ~308 tokens"
+    }
+  }
+}
