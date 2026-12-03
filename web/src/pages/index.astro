@@ -9,6 +9,7 @@ const altos = actual.distritos.filter((d) => d.riesgos.dengue.nivel === "alto").
 const medios = actual.distritos.filter((d) => d.riesgos.dengue.nivel === "medio").length;
 const semana = new Date(actual.semana + "T12:00:00").toLocaleDateString("es-PE", { day: "numeric", month: "long", year: "numeric" });
 const nino = actual.nino12;
+const aprox = (p: number) => Math.round(p / 5) * 5; // las probabilidades se dicen «alrededor de»: NOAA las actualiza cada mes
 const poblacion = app.distritos.reduce((a: number, d: any) => a + d.population, 0);
 // Replay de 2023: el sistema con un modelo entrenado solo hasta 2021 y los casos reales del CDC-MINSA
 const r23: any = app.escenarios["2023"];
@@ -95,8 +96,8 @@ const casos26 = cdc ? Object.values(cdc.departamentos as Record<string, any>).re
     <section class="card nino27" data-reveal>
       <div class="nino27-text">
         <p class="eyebrow"><Fragment set:html={icon("wave", 14)} /> Qué viene en 2027</p>
-        <h2>NOAA da <span class="grad">{peakSeason.el_nino_por_fuerza_pct.muy_fuerte}%</span> de probabilidad a un El Niño <em>muy fuerte</em> en el verano ({peakSeason.etiqueta}){histMax ? `, y ${histMax}% de que sea el más fuerte desde 1950` : ""}.</h2>
-        <p class="muted">El mar frente a Perú ya está <strong>+{(n27.discusion?.indices_ultimo_mes_C?.nino12 ?? nino).toFixed(1).replace(".", ",")} °C</strong> sobre lo normal. Las lluvias del verano llegarán con el mar caliente: es ahora cuando se prepara.</p>
+        <h2>NOAA da <span class="grad">alrededor de {aprox(peakSeason.el_nino_por_fuerza_pct.muy_fuerte)}%</span> de probabilidad a un El Niño <em>muy fuerte</em> en el verano ({peakSeason.etiqueta}){histMax ? `, y ${histMax}% de que sea el más fuerte desde 1950` : ""}.</h2>
+        <p class="muted">El mar frente a Perú ya está <strong>+{(n27.discusion?.indices_ultimo_mes_C?.nino12 ?? nino).toFixed(1).replace(".", ",")} °C</strong> sobre lo normal (índice mensual oficial de octubre; la semana del {semana} fue +{nino.toFixed(1).replace(".", ",")} °C con la medición semanal). Las lluvias del verano llegarán con el mar caliente: es ahora cuando se prepara.</p>
         <div class="cta"><a class="btn primary" href="/nino-2027">Ver el pronóstico completo <Fragment set:html={icon("arrowRight", 16)} /></a> <a class="btn" href="/preparacion"><Fragment set:html={icon("shield", 16)} /> Cómo prepararnos</a></div>
       </div>
       <ol class="mini-bars" aria-label="Probabilidad de El Niño muy fuerte por temporada">

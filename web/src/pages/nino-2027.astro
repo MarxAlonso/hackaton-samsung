@@ -55,6 +55,16 @@ const banda = fcPts.length
 const ticks2 = Array.from({ length: yMax - yMin + 1 }, (_, k) => yMin + k).filter((t) => t % 1 === 0);
 const peak = cfs ? cfs.pronostico.reduce((a: any, b: any) => (b.media > a.media ? b : a)) : null;
 const ultimoObs = obs?.ultimos?.at(-1);
+// Las probabilidades se dicen «alrededor de»: NOAA las actualiza cada mes y cambian de un producto a otro
+const aprox = (p: number) => Math.round(p / 5) * 5;
+const pNoaa = Number(/greater than a (\d+)% chance/.exec(disc.sintesis_en ?? "")?.[1]) || null;
+const pFuerte = peakSeason ? aprox(peakSeason.el_nino_por_fuerza_pct.muy_fuerte) : null;
+// El índice mensual oficial y el archivo del modelo CFSv2 miden el mar de forma distinta, y el último mes del archivo está en curso
+const semanal = (app as any).escenarios?.actual;
+const mesCompleto: string | undefined = obs?.ultimos?.at(-1)?.mes;
+const mesEnCurso = (m: string) => !!mesCompleto && m > mesCompleto;
+const oficialMes = disc.indices_ultimo_mes_C?.nino12 ?? ultimoObs?.nino12;
+const cfsMes = mesCompleto ? cfs?.observado?.find((o: any) => o.mes === mesCompleto)?.valor : undefined;
 const hist = disc.evento_historico;
 
 // Qué significa para Perú: la escala de ENFEN para El Niño costero (umbrales conocidos, como contexto)
@@ -85,17 +95,17 @@ const ESCALA = [
 
       <section class="kpis">
         <div class="card kpi" data-reveal="0"><span class="ico-box brand"><Fragment set:html={icon("alertTriangle", 22)} /></span><div><span class="eyebrow">Estado en NOAA<Help k="noaa_estado" label="estado" /></span><strong>{disc.estado_alerta === "El Niño Advisory" ? "Aviso de El Niño" : disc.estado_alerta}</strong><span class="small muted">discusión del {disc.emitido ? fecha(disc.emitido) : "—"}</span></div></div>
-        <div class="card kpi" data-reveal="80"><span class="ico-box brand"><Fragment set:html={icon("wave", 22)} /></span><div><span class="eyebrow">Mar frente a Perú (Niño 1+2)<Help k="nino12" label="Niño 1+2" /></span><strong>+{(disc.indices_ultimo_mes_C?.nino12 ?? ultimoObs?.nino12 ?? 0).toFixed(1)} °C</strong><span class="small muted">último mes completo, sobre lo normal</span></div></div>
-        {peakSeason && <div class="card kpi" data-reveal="160"><span class="ico-box brand"><Fragment set:html={icon("trendingUp", 22)} /></span><div><span class="eyebrow">El Niño muy fuerte<Help k="noaa_probabilidades" label="probabilidad" /></span><strong>{peakSeason.el_nino_por_fuerza_pct.muy_fuerte}%</strong><span class="small muted">en el verano ({peakSeason.etiqueta})</span></div></div>}
+        <div class="card kpi" data-reveal="80"><span class="ico-box brand"><Fragment set:html={icon("wave", 22)} /></span><div><span class="eyebrow">Mar frente a Perú (Niño 1+2)<Help k="nino12" label="Niño 1+2" /></span><strong>+{(disc.indices_ultimo_mes_C?.nino12 ?? ultimoObs?.nino12 ?? 0).toFixed(1)} °C</strong><span class="small muted">último mes completo (índice oficial){semanal ? `; la semana del ${fecha(semanal.semana)} fue +${semanal.nino12.toFixed(1)} °C con la medición semanal` : ""}</span></div></div>
+        {peakSeason && <div class="card kpi" data-reveal="160"><span class="ico-box brand"><Fragment set:html={icon("trendingUp", 22)} /></span><div><span class="eyebrow">El Niño muy fuerte<Help k="noaa_probabilidades" label="probabilidad" /></span><strong>≈ {pFuerte}%</strong><span class="small muted">en el verano ({peakSeason.etiqueta})</span></div></div>}
         {hist && <div class="card kpi" data-reveal="240"><span class="ico-box brand"><Fragment set:html={icon("award", 22)} /></span><div><span class="eyebrow">Evento histórico<Help k="evento_historico" label="evento histórico" /></span><strong>{Math.max(...Object.values(hist.probabilidades_pct as Record<string, number>))}%</strong><span class="small muted">de superar todos los El Niño desde 1950</span></div></div>}
       </section>
 
       <p class="notice small" data-reveal>
-        <strong>En palabras de NOAA ({disc.emitido ? fecha(disc.emitido) : "última discusión"}):</strong> «{disc.sintesis_en}». Traducción: El Niño sigue fortaleciéndose; es probable que sea fuerte o muy fuerte hasta enero–marzo de 2027 (más de 83% de probabilidad). Próxima actualización: {esFecha(disc.proxima_discusion)}.
+        <strong>En palabras de NOAA ({disc.emitido ? fecha(disc.emitido) : "última discusión"}):</strong> «{disc.sintesis_en}». Traducción: El Niño sigue fortaleciéndose; es probable que sea fuerte o muy fuerte hasta enero–marzo de 2027{pNoaa ? ` (alrededor de ${aprox(pNoaa)}% de probabilidad)` : ""}. Próxima actualización: {esFecha(disc.proxima_discusion)}.
       </p>
 
       <Acc id="p-fuerte" open title="¿Qué tan fuerte será El Niño? Probabilidades oficiales de NOAA" icon="chart" help="noaa_probabilidades"
-           summary={`Emitido en ${mesLargo(prob.emitido + "-01")} · ${peakSeason ? `${peakSeason.el_nino_por_fuerza_pct.muy_fuerte}% de El Niño muy fuerte en el verano (${peakSeason.etiqueta})` : ""}${neutralSeason ? ` · vuelve a neutral hacia ${neutralSeason.etiqueta}` : ""}`}>
+           summary={`Emitido en ${mesLargo(prob.emitido + "-01")} · ${peakSeason ? `alrededor de ${pFuerte}% de El Niño muy fuerte en el verano (${peakSeason.etiqueta})` : ""}${neutralSeason ? ` · vuelve a neutral hacia ${neutralSeason.etiqueta}` : ""}`}>
         <div class="with-scene">
           <Scene3D name="nino2027" alt="El mar se calienta mientras unas barras de probabilidad suben, temporada tras temporada" />
           <div>
@@ -151,12 +161,13 @@ const ESCALA = [
       </Acc>
 
       <Acc id="p-mar" open title="El mar frente a Perú: lo observado y lo que pronostica el modelo CFSv2" icon="wave" help="cfsv2"
-           summary={`Hoy +${(disc.indices_ultimo_mes_C?.nino12 ?? 0).toFixed(1)} °C · el modelo lo ve en +${peak?.media} °C en ${mesLabel(peak?.mes ?? "2026-11")} y bajando hacia el otoño de 2027`}>
+           summary={`Último mes completo${mesCompleto ? ` (${mesLabel(mesCompleto)})` : ""}: +${(oficialMes ?? 0).toFixed(1)} °C, índice oficial · el modelo prevé +${peak?.media} °C en ${mesLabel(peak?.mes ?? "2026-12")} y baja hacia el otoño de 2027`}>
         <div class="with-scene">
           <Scene3D name="mar_serie" alt="Puntos naranjas que suben, lo observado, y puntos azules con una banda que baja, el pronóstico, sobre una línea roja de nivel extraordinario" />
           <div>
             <p><strong>En palabras simples:</strong> los puntos naranjas son lo que ya se midió frente a la costa; los azules, lo que el modelo espera. La banda muestra cuánto puede variar. Por encima de la línea roja el mar estaría en nivel «extraordinario».</p>
             <p class="small muted">Anomalía mensual de la temperatura del mar en la región Niño 1+2 (frente a Perú y Ecuador), en grados sobre lo normal. Los puntos naranjas son lo observado; la línea azul es el promedio de 40 corridas del modelo CFSv2 de NOAA y la banda, el rango entre el 10% y el 90% de esas corridas.</p>
+            <p class="small muted"><strong>Por qué los números no coinciden:</strong> el índice mensual oficial{mesCompleto ? ` (${mesLabel(mesCompleto)}: +${(oficialMes ?? 0).toFixed(1)} °C)` : ""} y los puntos de este gráfico{cfsMes != null ? ` (${mesLabel(mesCompleto!)}: +${cfsMes.toFixed(1)} °C)` : ""} usan mediciones distintas del mar, y el último punto es de un mes que aún está en curso. Compara siempre dentro de una misma serie.</p>
           </div>
         </div>
         <div class="chart-wrap">
@@ -176,7 +187,7 @@ const ESCALA = [
             {fcPts.length > 1 && <path d={linea(fcPts, iFirstFc)} fill="none" stroke="var(--series-1)" stroke-width="2" />}
             {serie.map((p, i) => (
               <circle cx={x2(i)} cy={y2(p.v)} r="4.5" fill={p.obs ? "var(--series-2)" : "var(--series-1)"} stroke="var(--surface)" stroke-width="2">
-                <title>{mesLabel(p.mes)}: {p.v > 0 ? "+" : ""}{p.v.toFixed(2)} °C{p.obs ? " (observado)" : ` (pronóstico; rango ${p.p10!.toFixed(1)} a ${p.p90!.toFixed(1)})`}</title>
+                <title>{mesLabel(p.mes)}: {p.v > 0 ? "+" : ""}{p.v.toFixed(2)} °C{p.obs ? (mesEnCurso(p.mes) ? " (observado, mes en curso)" : " (observado)") : ` (pronóstico; rango ${p.p10!.toFixed(1)} a ${p.p90!.toFixed(1)})`}</title>
               </circle>
             ))}
             {serie.map((p, i) => (i % 2 === 0 || i === serie.length - 1) && <text x={x2(i)} y={H2 - B2 + 18} font-size="11" text-anchor="middle" fill="var(--text-3)">{mesLabel(p.mes)}</text>)}
@@ -186,7 +197,7 @@ const ESCALA = [
         <details class="small table-details"><summary>Ver la tabla</summary>
           <div class="table-wrap"><table>
             <thead><tr><th>Mes</th><th class="num">Promedio</th><th class="num">Rango 10–90%</th><th>Tipo</th></tr></thead>
-            <tbody>{serie.map((p) => <tr><td>{mesLargo(p.mes)}</td><td class="num">{p.v > 0 ? "+" : ""}{p.v.toFixed(2)} °C</td><td class="num">{p.obs ? "—" : `${p.p10!.toFixed(2)} a ${p.p90!.toFixed(2)}`}</td><td>{p.obs ? "observado" : "pronóstico"}</td></tr>)}</tbody>
+            <tbody>{serie.map((p) => <tr><td>{mesLargo(p.mes)}</td><td class="num">{p.v > 0 ? "+" : ""}{p.v.toFixed(2)} °C</td><td class="num">{p.obs ? "—" : `${p.p10!.toFixed(2)} a ${p.p90!.toFixed(2)}`}</td><td>{p.obs ? (mesEnCurso(p.mes) ? "observado (mes en curso)" : "observado") : "pronóstico"}</td></tr>)}</tbody>
           </table></div>
         </details>
         <p class="small muted">Fuente: <a href={cfs.url} target="_blank" rel="noopener">NOAA CPC, pronóstico CFSv2 de la región Niño 1+2</a> ({cfs.generado ? `generado el ${fecha(cfs.generado)}` : "última corrida"}). Es un solo modelo, no el pronóstico oficial: sirve para ver la tendencia y la incertidumbre.</p>
@@ -203,7 +214,7 @@ const ESCALA = [
             <p class="small muted">Según la anomalía del mar frente a Perú (Niño 1+2) promediada en 3 meses.</p>
             <Scene3D class="small escala-fig" name="escala" alt="Cuatro escalones que suben, de débil a extraordinario, y una bola que los sube uno por uno" />
             <ul class="escala">{ESCALA.map((e) => <li><strong>{e.n}</strong><span>{e.r}</span></li>)}</ul>
-            <p class="small muted">Hoy el valor mensual está en <strong>+{(disc.indices_ultimo_mes_C?.nino12 ?? 0).toFixed(1)} °C</strong>; los grandes eventos de 1983, 1998 y 2017 pasaron de +3 °C.</p>
+            <p class="small muted">El último valor mensual completo{mesCompleto ? ` (${mesLabel(mesCompleto)})` : ""} es <strong>+{(oficialMes ?? 0).toFixed(1)} °C</strong>; los grandes eventos de 1983, 1998 y 2017 pasaron de +3 °C.</p>
           </div>
         </div>
         <h3>Calendario de preparación</h3>
@@ -224,7 +235,7 @@ const ESCALA = [
 
       <Acc title="Qué no dice este pronóstico" icon="info" summary="Es probabilidad, no certeza; NOAA no declara El Niño costero; los efectos en salud dependen de cada distrito">
         <ul class="small">
-          <li>Son probabilidades: un 81% de El Niño muy fuerte deja un 19% de que no lo sea. NOAA actualiza cada mes y las cifras cambian.</li>
+          <li>Son probabilidades: {pFuerte ? `alrededor de ${pFuerte}% de El Niño muy fuerte deja alrededor de ${100 - pFuerte}% de que no lo sea` : "una probabilidad alta no es certeza"}. NOAA actualiza cada mes y las cifras cambian.</li>
           <li>La fuerza del fenómeno no es lo mismo que la fuerza de sus impactos: un evento muy fuerte hace más probables las lluvias intensas en la costa norte, pero no garantiza una fecha ni una magnitud por distrito.</li>
           <li>NOAA mide El Niño global en el Pacífico central (Niño 3.4). El Niño costero que afecta al Perú se mide frente a nuestra costa (Niño 1+2) y lo declara el ENFEN. Ambos están hoy muy por encima de lo normal.</li>
           <li>El modelo CFSv2 es uno de varios; su banda muestra solo la incertidumbre de ese modelo. Para abril–julio de 2027 la dispersión es grande.</li>

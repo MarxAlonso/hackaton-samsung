@@ -206,8 +206,8 @@ import Help from "../components/Help.astro";
     body.innerHTML = `
       <p class="small muted">Con ${t.brigadas} brigadas (${soles(gasto)}) el plan evita ~${fmt(evit)} casos ${q === "p50" ? "(valor probable)" : "(escenario prudente)"}. Todo se recalcula al mover los controles.</p>
       <div class="tiles">
-        ${tile("Gasto en brigadas", soles(gasto), `${t.brigadas} brigadas · ${soles(Number(cBrig.value))} cada una`)}
-        ${tile("Ahorro por casos evitados", soles(eco.ahorro), `${fmt(evit)} casos · ${soles(costoCaso)} cada uno`)}
+        ${tile("Gasto en brigadas", soles(gasto), `${t.brigadas} brigadas · ${soles(Number(cBrig.value))} cada una (valor de ejemplo)`)}
+        ${tile("Ahorro por casos evitados", soles(eco.ahorro), `${fmt(evit)} casos · ${soles(costoCaso)} cada uno (valor de ejemplo)`)}
         ${tile("Ahorro neto", `${eco.neto >= 0 ? "" : "−"}${soles(Math.abs(eco.neto))}`, eco.neto >= 0 ? "el plan se paga solo" : "no alcanza a pagarse con estos supuestos", "ahorro_neto")}
         ${tile("Retorno por sol invertido", retorno != null ? retorno.toFixed(2) : "—", "soles ahorrados por cada sol gastado", "retorno_sol")}
         ${tile("Costo por caso evitado", porCaso != null ? soles(Math.round(porCaso)) : "—", `frente a ${soles(costoCaso)} que cuesta atender un caso`)}

@@ -1,0 +1,152 @@
+{
+  "casos": {
+    "periodo_prueba": "2022-01-03 a 2025-12-01",
+    "filas": 9635,
+    "casos_reales_media_4_semanas": 66.86,
+    "regresion_p50": {
+      "mae": 30.63,
+      "mse": 13178.3,
+      "rmse": 114.8,
+      "rmse_log": 0.767,
+      "sesgo": -21.23
+    },
+    "linea_base_ultimas_4_semanas": {
+      "mae": 44.23,
+      "mse": 36204.1,
+      "rmse": 190.27,
+      "rmse_log": 0.851,
+      "sesgo": 0.09
+    },
+    "por_anio_p50": {
+      "2022": {
+        "mae": 10.44,
+        "mse": 981.4,
+        "rmse": 31.33,
+        "rmse_log": 0.762,
+        "sesgo": -1.35
+      },
+      "2023": {
+        "mae": 73.42,
+        "mse": 39314.0,
+        "rmse": 198.28,
+        "rmse_log": 0.851,
+        "sesgo": -54.36
+      },
+      "2024": {
+        "mae": 33.41,
+        "mse": 11340.1,
+        "rmse": 106.49,
+        "rmse_log": 0.805,
+        "sesgo": -28.35
+      },
+      "2025": {
+        "mae": 3.07,
+        "mse": 107.8,
+        "rmse": 10.38,
+        "rmse_log": 0.621,
+        "sesgo": 1.0
+      }
+    },
+    "brier_probabilidad": 0.0908,
+    "semaforo": {
+      "alto": {
+        "semanas_distrito": 2445,
+        "pct_del_total": 0.254,
+        "brote_real_pct": 0.903,
+        "brotes_capturados_pct": 0.689
+      },
+      "medio": {
+        "semanas_distrito": 1063,
+        "pct_del_total": 0.11,
+        "brote_real_pct": 0.462,
+        "brotes_capturados_pct": 0.153
+      },
+      "bajo": {
+        "semanas_distrito": 6127,
+        "pct_del_total": 0.636,
+        "brote_real_pct": 0.083,
+        "brotes_capturados_pct": 0.158
+      },
+      "rojo_o_ambar": {
+        "brote_real_pct": 0.77,
+        "brotes_capturados_pct": 0.842
+      },
+      "tasa_brote_prueba": 0.333
+    }
+  },
+  "clima": {
+    "periodo_prueba": "2022-01-03 a 2025-12-01",
+    "filas": 9635,
+    "casos_reales_media_4_semanas": 66.86,
+    "regresion_p50": {
+      "mae": 61.22,
+      "mse": 57167.1,
+      "rmse": 239.1,
+      "rmse_log": 1.858,
+      "sesgo": -57.8
+    },
+    "linea_base_ultimas_4_semanas": {
+      "mae": 44.23,
+      "mse": 36204.1,
+      "rmse": 190.27,
+      "rmse_log": 0.851,
+      "sesgo": 0.09
+    },
+    "por_anio_p50": {
+      "2022": {
+        "mae": 17.71,
+        "mse": 2733.1,
+        "rmse": 52.28,
+        "rmse_log": 1.398,
+        "sesgo": -16.3
+      },
+      "2023": {
+        "mae": 154.58,
+        "mse": 189991.7,
+        "rmse": 435.88,
+        "rmse_log": 2.446,
+        "sesgo": -153.52
+      },
+      "2024": {
+        "mae": 61.09,
+        "mse": 31151.7,
+        "rmse": 176.5,
+        "rmse_log": 2.145,
+        "sesgo": -60.63
+      },
+      "2025": {
+        "mae": 7.36,
+        "mse": 969.3,
+        "rmse": 31.13,
+        "rmse_log": 1.03,
+        "sesgo": 4.06
+      }
+    },
+    "brier_probabilidad": 0.2383,
+    "semaforo": {
+      "alto": {
+        "semanas_distrito": 513,
+        "pct_del_total": 0.053,
+        "brote_real_pct": 0.698,
+        "brotes_capturados_pct": 0.112
+      },
+      "medio": {
+        "semanas_distrito": 1353,
+        "pct_del_total": 0.14,
+        "brote_real_pct": 0.499,
+        "brotes_capturados_pct": 0.211
+      },
+      "bajo": {
+        "semanas_distrito": 7769,
+        "pct_del_total": 0.806,
+        "brote_real_pct": 0.28,
+        "brotes_capturados_pct": 0.678
+      },
+      "rojo_o_ambar": {
+        "brote_real_pct": 0.554,
+        "brotes_capturados_pct": 0.322
+      },
+      "tasa_brote_prueba": 0.333
+    }
+  }
+}
