@@ -61,6 +61,12 @@ export const GLOSARIO: Record<string, Entrada> = {
     leer: "Si el rango es muy ancho, hay mucha incertidumbre. Un buen rango debería contener lo que realmente pasa 8 de cada 10 veces.",
     ojo: "Con solo clima el rango acierta alrededor del 60% de las veces, menos de lo ideal: úsalo como orientación.",
   },
+  rmse: {
+    titulo: "Error cuadrático (RMSE)",
+    que: "Como el MAE, mide cuánto se equivoca el modelo en los casos esperados, pero elevando cada error al cuadrado: castiga más los errores grandes, como las semanas de epidemia.",
+    leer: "Cuanto menor, mejor. Si el RMSE es mucho mayor que el MAE, los errores se concentran en pocas semanas muy malas, normalmente los picos de una epidemia.",
+    ojo: "No es el Brier: el Brier es el error cuadrático de la probabilidad de brote; el RMSE es el de los casos esperados.",
+  },
   confianza: {
     titulo: "Confianza del modelo",
     que: "Qué tan firme es la estimación: combina qué tan lejos está la probabilidad del 50% y qué tan estrecho es el rango de casos. Puede ser alta, media o baja.",

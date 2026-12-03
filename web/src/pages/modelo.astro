@@ -133,6 +133,7 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
         <div class="tile"><span class="eyebrow">Anticipa brotes nuevos</span><strong>{nuevo.pr_auc}</strong><span class="small muted">PR-AUC; al azar sería {nuevo.tasa_brote}</span></div>
         <div class="tile"><span class="eyebrow">Recall</span><strong>{pc(A.modelo.recall)}</strong><span class="small muted">línea base: {pc(A.linea_base.recall)}</span></div>
         <div class="tile"><span class="eyebrow">Error en casos (MAE)</span><strong>{A.casos.mae_modelo_p50}</strong><span class="small muted">repetir 4 semanas: {A.casos.mae_linea_base_ultimas_4_semanas}</span></div>
+        {A.casos.rmse_modelo_p50 != null && <div class="tile"><span class="eyebrow">Error cuadrático (RMSE)<Help k="rmse" label="RMSE" /></span><strong>{A.casos.rmse_modelo_p50}</strong><span class="small muted">repetir 4 semanas: {A.casos.rmse_linea_base_ultimas_4_semanas}</span></div>}
         <div class="tile"><span class="eyebrow">Rango que acierta</span><strong>{pc(A.casos.cobertura_p10_p90)}</strong><span class="small muted">casos reales dentro de P10–P90 (ideal ≈ 80%)</span></div>
       </div>
     </div>
@@ -142,6 +143,7 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
       <div class="tiles">
         <div class="tile"><span class="eyebrow">Ordena el riesgo (AUC)</span><strong>{C.modelo.auc}</strong><span class="small muted">{C.linea_base_nombre}: {C.linea_base.auc} · {ic(C, "auc")}</span></div>
         <div class="tile"><span class="eyebrow">Anticipa brotes nuevos</span><strong>{C.subconjuntos.anticipacion_brote_nuevo.pr_auc}</strong><span class="small muted">PR-AUC; al azar sería {C.subconjuntos.anticipacion_brote_nuevo.tasa_brote}</span></div>
+        {C.casos.rmse_modelo_p50 != null && <div class="tile"><span class="eyebrow">Error cuadrático (RMSE)<Help k="rmse" label="RMSE" /></span><strong>{C.casos.rmse_modelo_p50}</strong><span class="small muted">repetir 4 semanas: {C.casos.rmse_linea_base_ultimas_4_semanas}</span></div>}
         <div class="tile"><span class="eyebrow">Error en casos (MAE)</span><strong>{C.casos.mae_modelo_p50}</strong><span class="small muted">peor que repetir las últimas 4 semanas ({C.casos.mae_linea_base_ultimas_4_semanas}), que hoy no se puede</span></div>
         <div class="tile"><span class="eyebrow">Rango que acierta</span><strong>{pc(C.casos.cobertura_p10_p90)}</strong><span class="small muted">muy por debajo del 80% ideal: por eso la confianza nunca pasa de "media"</span></div>
       </div>
@@ -183,6 +185,7 @@ const fecha = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("e
         <tr><td>Ventaja sobre la línea base (AUC)</td><td><strong>+{(A.modelo.auc - A.linea_base.auc).toFixed(3)}</strong> <span class="small muted">({ic(A, "auc_ventaja")})</span></td><td><strong>+{(C.modelo.auc - C.linea_base.auc).toFixed(3)}</strong> <span class="small muted">({ic(C, "auc_ventaja")})</span></td></tr>
         <tr><td>Recall</td><td>{pc(A.modelo.recall)} <span class="small muted">({ic(A, "recall", true)})</span></td><td>{pc(C.modelo.recall)} <span class="small muted">({ic(C, "recall", true)})</span></td></tr>
         <tr><td>Error en casos (MAE)</td><td>{A.casos.mae_modelo_p50} <span class="small muted">({ic(A, "mae_p50")})</span></td><td>{C.casos.mae_modelo_p50} <span class="small muted">({ic(C, "mae_p50")})</span></td></tr>
+        {A.casos.rmse_modelo_p50 != null && <tr><td>Error cuadrático en casos (RMSE)</td><td>{A.casos.rmse_modelo_p50} <span class="small muted">(línea base {A.casos.rmse_linea_base_ultimas_4_semanas})</span></td><td>{C.casos.rmse_modelo_p50} <span class="small muted">(línea base {C.casos.rmse_linea_base_ultimas_4_semanas})</span></td></tr>}
         <tr><td>Casos reales dentro de P10–P90 (ideal 80%)</td><td>{pc(A.casos.cobertura_p10_p90)} <span class="small muted">({ic(A, "cobertura_p10_p90", true)})</span></td><td>{pc(C.casos.cobertura_p10_p90)} <span class="small muted">({ic(C, "cobertura_p10_p90", true)})</span></td></tr>
       </tbody>
     </table>

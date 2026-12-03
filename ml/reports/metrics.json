@@ -88,6 +88,10 @@
     "casos": {
       "mae_modelo_p50": 30.63,
       "mae_linea_base_ultimas_4_semanas": 44.23,
+      "mse_modelo_p50": 13178.3,
+      "rmse_modelo_p50": 114.8,
+      "rmse_linea_base_ultimas_4_semanas": 190.27,
+      "sesgo_medio_p50": -21.23,
       "cobertura_p10_p90": 0.781
     },
     "intervalos_95": {
@@ -327,6 +331,10 @@
     "casos": {
       "mae_modelo_p50": 61.22,
       "mae_linea_base_ultimas_4_semanas": 44.23,
+      "mse_modelo_p50": 57167.1,
+      "rmse_modelo_p50": 239.1,
+      "rmse_linea_base_ultimas_4_semanas": 190.27,
+      "sesgo_medio_p50": -57.8,
       "cobertura_p10_p90": 0.601
     },
     "intervalos_95": {
@@ -554,7 +562,7 @@
     },
     "golpe_calor": {
       "fuente": "Simulado a partir de la temperatura máxima real (no hay fuente abierta)",
-      "hasta": "2026-10-05"
+      "hasta": "2026-11-16"
     }
   }
 }

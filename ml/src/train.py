@@ -20,7 +20,7 @@ import pandas as pd
 from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (average_precision_score, brier_score_loss, f1_score,
-                             mean_absolute_error, precision_score, recall_score, roc_auc_score)
+                             mean_absolute_error, mean_squared_error, precision_score, recall_score, roc_auc_score)
 from sklearn.preprocessing import StandardScaler
 
 from config import DATA_PROCESSED, DISEASES, MODELS, REPORTS, SEED, TRAIN_END
@@ -128,6 +128,11 @@ def train_dengue(train, test, features, family):
     metrics["casos"] = {
         "mae_modelo_p50": round(float(mean_absolute_error(y_cases, preds["p50"])), 2),
         "mae_linea_base_ultimas_4_semanas": round(float(mean_absolute_error(y_cases, naive)), 2),
+        # Error cuadrático de los casos (castiga más las semanas de epidemia); el Brier es el equivalente de la probabilidad
+        "mse_modelo_p50": round(float(mean_squared_error(y_cases, preds["p50"])), 1),
+        "rmse_modelo_p50": round(float(np.sqrt(mean_squared_error(y_cases, preds["p50"]))), 2),
+        "rmse_linea_base_ultimas_4_semanas": round(float(np.sqrt(mean_squared_error(y_cases, naive))), 2),
+        "sesgo_medio_p50": round(float((preds["p50"] - y_cases).mean()), 2),
         "cobertura_p10_p90": round(float(((y_cases >= preds["p10"]) & (y_cases <= preds["p90"])).mean()), 3),
     }
     # Incertidumbre de las métricas: intervalo del 95% remuestreando distritos
